@@ -16,11 +16,13 @@ function loadStore() {
         entries: Array.isArray(d.entries) ? d.entries : [],
         meas: d.meas || {},
         done: d.done || {},          // отметки выполнения: "неделя:день" -> {status, date}
-        startDate: d.startDate || null, // якорь старта цикла (ISO)
+        startDate: d.startDate || null, // legacy: якорь старта (больше не используется в UI)
+        rec: Array.isArray(d.rec) ? d.rec : null, // рекомендуемые дни недели (mon..sun)
+        recFrom: d.recFrom || null,  // с какой даты рисовать точки-рекомендации
       };
     }
   } catch (e) { /* повреждённые данные — начинаем с чистого */ }
-  return { entries: [], meas: {}, done: {}, startDate: null };
+  return { entries: [], meas: {}, done: {}, startDate: null, rec: null, recFrom: null };
 }
 function saveLocal() { localStorage.setItem(LS_KEY, JSON.stringify(store)); }
 function saveStore() {
@@ -163,6 +165,8 @@ async function syncInit() {
         meas: sd.meas || {},
         done: sd.done || {},
         startDate: sd.startDate || null,
+        rec: sd.rec || store.rec || null,
+        recFrom: sd.recFrom || store.recFrom || null,
       };
       saveLocal();
     } else if (store.entries.length || store.startDate || Object.keys(store.done).length) {
@@ -190,7 +194,7 @@ async function doLogin(login, password) {
   localStorage.setItem('sportlog.token', d.token);
   localStorage.setItem('sportlog.login', login);
   await syncInit();
-  curWeek = TODAY.week; curView = TODAY.day; // якорь мог приехать с сервером — переоткрываем на сегодня
+  gotoCursor(); // открываемся на текущий невыполненный день очереди
   render();
 }
 
@@ -208,31 +212,26 @@ const DAY_MS = 86400000;
 function iso(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
-function anchorIso() { return store.startDate || START_DATE; }
-function anchorDate() { return new Date(anchorIso() + 'T00:00:00'); }
-// дата ячейки вкладки i (0..6) выбранной недели curWeek
-function tabDate(i, week = curWeek) {
-  return new Date(anchorDate().getTime() + ((week - 1) * 7 + i) * DAY_MS);
-}
 const WD = ['ВС', 'ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ'];
-function tabLabel(i, week) { return WD[tabDate(i, week).getDay()]; }
-function todayInfo() {
-  const start = anchorDate();
-  const now = new Date();
-  const diff = Math.floor((new Date(iso(now) + 'T00:00:00') - start) / DAY_MS);
-  const total = (PROG() || []).length * 7 || 28;
-  if (diff >= 0 && diff < total) {
-    return { week: Math.floor(diff / 7) + 1, day: TAB_ORDER[diff % 7], inPlan: true };
-  }
-  return { week: 1, day: DAY_ORDER[(now.getDay() + 6) % 7], inPlan: false };
-}
-// пересчитывается при каждом обращении (якорь может прийти с сервера после syncInit)
-const TODAY = new Proxy({}, { get: (_, p) => todayInfo()[p] });
+function wdKey(d) { return DAY_ORDER[(d.getDay() + 6) % 7]; } // mon..sun по дате
 
 /* ---------- состояние ---------- */
-let curWeek = TODAY.week;
-let curView = TODAY.day; // mon..sun | 'diary' | 'info'
+// Очередь дней недели программы: план — последовательность, а не календарь.
+const QUEUE = ['d1', 'rest', 'd2', 'rest', 'd3', 'd4', 'rest'];
+const REC_DEFAULT = ['tue', 'thu', 'sat', 'sun']; // ритм по умолчанию: 4 тренировки в неделю
+let curWeek = 1;
+let curView = 'day'; // 'day' | 'diary' | 'stats' | 'cal' | 'info' | 'import'
+let curQ = 0; // позиция в очереди недели (0..6)
 let editMode = false;
+
+// открыть первый невыполненный тренировочный день — «текущий» по факту
+function gotoCursor() {
+  const c = cursorInfo();
+  const P = PROG() || [];
+  if (c) { curWeek = c.week; curQ = Math.max(0, QUEUE.indexOf(c.progKey)); }
+  else { curWeek = P.length || 1; curQ = 0; }
+  curView = 'day';
+}
 
 /* ---------- шаблоны для редактора программы ---------- */
 const newExercise = () => ({ n: 'Новое упражнение', s: '3×10', w: true });
@@ -268,38 +267,61 @@ function esc(s) {
 function renderDate() {
   const now = new Date();
   const P = PROG() || [];
+  const c = cursorInfo();
   document.getElementById('dateNow').innerHTML =
     `<b>${WD[now.getDay()]}</b> ${iso(now).split('-').reverse().join('.')}` +
-    (TODAY.inPlan ? `<br>неделя <b>${TODAY.week}</b> из ${P.length || 4}` : `<br>вне плана`);
+    (P.length
+      ? (c ? `<br>очередь: неделя <b>${c.week}</b> · ${esc(c.title)}` : `<br>цикл завершён ■`)
+      : '');
 }
 
 /* ---------- навигация ---------- */
 function renderNav() {
   const P = PROG() || [];
+  const cursor = cursorInfo();
   $weekNav.innerHTML = P.map(w =>
-    `<button class="navbtn ${w.n === curWeek ? 'active' : ''} ${w.n === TODAY.week && TODAY.inPlan ? 'today-mark' : ''}" data-week="${w.n}">
+    `<button class="navbtn ${w.n === curWeek ? 'active' : ''} ${cursor && w.n === cursor.week ? 'today-mark' : ''}" data-week="${w.n}">
       НЕД ${w.n}<small>${esc(w.theme)}</small>
     </button>`).join('') +
     `<button class="navbtn editbtn ${editMode ? 'active' : ''}" data-edit="1" title="Режим правки программы">✎</button>`;
   $weekNav.querySelectorAll('[data-week]').forEach(b =>
-    b.addEventListener('click', () => { curWeek = +b.dataset.week; if (curView === 'diary' || curView === 'info' || curView === 'import' || curView === 'stats') curView = TODAY.day; render(); }));
+    b.addEventListener('click', () => {
+      curWeek = +b.dataset.week;
+      if (curView !== 'day') curView = 'day';
+      if (cursor && cursor.week === curWeek) curQ = Math.max(0, QUEUE.indexOf(cursor.progKey));
+      render();
+    }));
   $weekNav.querySelector('[data-edit]').addEventListener('click', () => { editMode = !editMode; render(); });
 
-  const todayIso = iso(new Date());
-  const dayBtns = TAB_ORDER.map((d, i) => {
-    const mark = iso(tabDate(i)) === todayIso ? 'today-mark' : '';
-    const pk = REAL_TO_PROG[d];
-    const st = pk && pk !== 'rest' ? store.done[curWeek + ':' + pk] : null;
-    const badge = st ? `<small class="stmark">${st.status === 'done' ? '✓' : '✗'}</small>` : '';
-    return `<button class="navbtn ${d === curView ? 'active' : ''} ${mark}" data-day="${d}">${tabLabel(i)}${badge}</button>`;
-  }).join('');
-  $dayNav.innerHTML = dayBtns +
+  // очередь: стрелки по дням программы + центральная кнопка «к текущему»
+  const wk = P[curWeek - 1];
+  const pk = QUEUE[curQ];
+  const dd = wk ? (wk.days[pk] || wk.days.rest) : null;
+  const st = pk !== 'rest' ? store.done[curWeek + ':' + pk] : null;
+  const badge = st ? `<small class="stmark">${st.status === 'done' ? '✓' : '✗'}</small>` : '';
+  $dayNav.innerHTML =
+    `<button class="navbtn" data-q="-1" title="Предыдущий день программы">◀</button>` +
+    `<button class="navbtn ${curView === 'day' ? 'active' : ''}" data-q="cur" title="Перейти к текущему невыполненному дню">
+      ДЕНЬ ${curQ + 1}<small>${dd ? (dd.rest ? 'отдых' : 'тренировка') : ''}</small>${badge}
+    </button>` +
+    `<button class="navbtn" data-q="1" title="Следующий день программы">▶</button>` +
     `<button class="navbtn ${curView === 'diary' ? 'active' : ''}" data-day="diary">ДНЕВ<br>НИК</button>` +
     `<button class="navbtn ${curView === 'stats' ? 'active' : ''}" data-day="stats">СТАТ</button>` +
+    `<button class="navbtn ${curView === 'cal' ? 'active' : ''}" data-day="cal">КАЛ</button>` +
     `<button class="navbtn ${curView === 'info' ? 'active' : ''}" data-day="info">ИНФО</button>` +
     `<button class="navbtn ${curView === 'import' ? 'active' : ''}" data-day="import">ИМП<br>ОРТ</button>`;
-  $dayNav.querySelectorAll('button').forEach(b =>
+  $dayNav.querySelectorAll('[data-day]').forEach(b =>
     b.addEventListener('click', () => { curView = b.dataset.day; render(); }));
+  $dayNav.querySelectorAll('[data-q]').forEach(b =>
+    b.addEventListener('click', () => {
+      const v = b.dataset.q;
+      if (v === 'cur') { gotoCursor(); render(); return; }
+      curView = 'day';
+      curQ += +v;
+      if (curQ >= QUEUE.length) { if (P[curWeek]) { curWeek++; curQ = 0; } else curQ = QUEUE.length - 1; }
+      if (curQ < 0) { if (curWeek > 1) { curWeek--; curQ = QUEUE.length - 1; } else curQ = 0; }
+      render();
+    }));
 }
 
 /* ---------- последний лог по упражнению ---------- */
@@ -311,7 +333,6 @@ function lastLog(name) {
 }
 
 /* ---------- курсор выполнения ---------- */
-const PROG_TO_TAB = { d1: 'tue', d2: 'thu', d3: 'sat', d4: 'sun' };
 function dayStatus(week, progKey) { return store.done[week + ':' + progKey] || null; }
 function setDayStatus(week, progKey, status) {
   const k = week + ':' + progKey;
@@ -368,14 +389,14 @@ function renderDay() {
     document.getElementById('btnNewWeek').addEventListener('click', () => {
       programOverride = [newWeek(1)];
       if (!metaOverride) { metaOverride = JSON.parse(JSON.stringify(STARTER_META_INFO)); saveMeta(); }
-      store.done = {}; store.startDate = iso(new Date()); saveStore(); // цикл начинается сегодня
-      curWeek = 1; curView = TODAY.day; saveProgram(); render();
+      store.done = {}; saveStore(); // новая программа — чистый прогресс
+      curWeek = 1; curQ = 0; curView = 'day'; saveProgram(); render();
     });
     document.getElementById('btnLoadBase').addEventListener('click', () => {
       programOverride = JSON.parse(JSON.stringify(STARTER_WEEKS));
       if (!metaOverride) { metaOverride = JSON.parse(JSON.stringify(STARTER_META_INFO)); saveMeta(); }
-      store.done = {}; store.startDate = iso(new Date()); saveStore();
-      curWeek = 1; curView = TODAY.day; saveProgram(); render();
+      store.done = {}; saveStore();
+      curWeek = 1; curQ = 0; curView = 'day'; saveProgram(); render();
       toast('ШАБЛОН ЗАГРУЖЕН ▼');
     });
     document.getElementById('btnImportProg').addEventListener('click', () =>
@@ -383,56 +404,30 @@ function renderDay() {
     return;
   }
 
-  const progKeyOwn = REAL_TO_PROG[curView] || curView;
-  const tabIdx = TAB_ORDER.indexOf(curView);
-  const tabDt = tabDate(tabIdx);
-  const todayIso = iso(new Date());
-  const isToday = iso(tabDt) === todayIso;
+  const progKey = QUEUE[curQ] || 'd1';
+  const d = wk.days[progKey] || wk.days.rest;
 
-  if (editMode) { renderDayEdit(P, wk, wk.days[progKeyOwn] || wk.days.rest); return; }
+  if (editMode) { renderDayEdit(P, wk, d); return; }
 
-  // курсор: первый невыполненный день; просроченный — всплывает на сегодня
+  // курсор: первый невыполненный тренировочный день — он «текущий», даты не важны
   const cursor = cursorInfo();
-  let cursorDateIso = null;
-  if (cursor) cursorDateIso = iso(tabDate(TAB_ORDER.indexOf(PROG_TO_TAB[cursor.progKey]), cursor.week));
-  const trainedToday = Object.values(store.done).some(s => s.date === todayIso);
-  // одна тренировка в день: если сегодня уже выполнено/пропущено — не всплываем
-  const floatActive = !!(cursor && cursorDateIso < todayIso && !trainedToday && TODAY.inPlan);
-  const floatHere = floatActive && isToday;
-
-  let effWeek = curWeek, wkEff = wk, progKey = progKeyOwn;
-  let d = wk.days[progKeyOwn] || wk.days.rest;
-  let movedNote = '';
-  if (floatHere) {
-    effWeek = cursor.week; wkEff = P[cursor.week - 1]; progKey = cursor.progKey;
-    d = wkEff.days[progKey] || wkEff.days.rest;
-    movedNote = `перенесено с ${cursorDateIso.slice(8)}.${cursorDateIso.slice(5, 7)} · день ${cursor.progKey.slice(1)} недели ${cursor.week}`;
-  }
-
-  const isCursor = !!(cursor && cursor.week === effWeek && cursor.progKey === progKey && !d.rest);
-  const isOldCursorCell = isCursor && floatActive && !isToday;
-  const badge = isToday ? '<span class="today-badge">СЕГОДНЯ</span>'
-    : isOldCursorCell ? '<span class="today-badge cursor-badge">→ ПЕРЕНЕСЁН</span>'
-    : isCursor ? '<span class="today-badge cursor-badge">ТЕКУЩИЙ</span>' : '';
-  const dateLbl = `${tabLabel(tabIdx)} ${String(tabDt.getDate()).padStart(2, '0')}.${String(tabDt.getMonth() + 1).padStart(2, '0')}`;
+  const isCursor = !!(cursor && cursor.week === curWeek && cursor.progKey === progKey && !d.rest);
+  const badge = isCursor ? '<span class="today-badge cursor-badge">ТЕКУЩИЙ</span>' : '';
+  const dayLbl = d.rest ? `отдых · позиция ${curQ + 1} из ${QUEUE.length}` : `день ${progKey.slice(1)} недели ${curWeek} · позиция ${curQ + 1} из ${QUEUE.length}`;
 
   let html = `<div class="weekinfo px">
-    <span class="theme">Неделя ${wkEff.n} — ${esc(wkEff.theme)}</span>
-    <span class="rpe">${esc(wkEff.rpe)}</span>
-    <span class="hint">${esc(wkEff.hint)}</span>
+    <span class="theme">Неделя ${wk.n} — ${esc(wk.theme)}</span>
+    <span class="rpe">${esc(wk.rpe)}</span>
+    <span class="hint">${esc(wk.hint)}</span>
   </div>
   <div class="dayhead px">
     <h2>${esc(d.title)}${badge}</h2>
-    <div class="meta"><span><b>${dateLbl}</b> · день ${tabIdx + 1} программы</span><span>фокус: <b>${esc(d.focus)}</b></span><span>время: <b>${esc(d.dur)}</b></span></div>
+    <div class="meta"><span><b>${dayLbl}</b></span><span>фокус: <b>${esc(d.focus)}</b></span><span>время: <b>${esc(d.dur)}</b></span></div>
   </div>`;
 
-  if (movedNote) {
-    html += `<div class="donebar px"><span class="donestatus wait">${esc(movedNote)}</span></div>`;
-  }
-
-  // панель выполнения на тренировочном дне
+  // панель выполнения на тренировочном дне (дата пишется по факту нажатия)
   if (!d.rest && progKey !== 'rest') {
-    const st = dayStatus(effWeek, progKey);
+    const st = dayStatus(curWeek, progKey);
     if (!st) {
       html += `<div class="donebar px">
         <button class="toolbtn" data-done="done">■ ВЫПОЛНЕНО</button>
@@ -446,8 +441,11 @@ function renderDay() {
         <button class="toolbtn" data-done="">ОТМЕНИТЬ</button></div>`;
     }
   }
-  if (isToday && !cursor && P.length) {
+  if (!cursor && P.length) {
     html += `<div class="donebar px"><span class="donestatus done">ЦИКЛ ЗАВЕРШЁН ■ все тренировки выполнены</span></div>`;
+  }
+  if (d.rest && cursor && cursor.week === curWeek && QUEUE.indexOf(cursor.progKey) > curQ) {
+    html += `<div class="donebar px"><span class="donestatus wait">следом по очереди: ${esc(cursor.title)} · неделя ${cursor.week}</span></div>`;
   }
 
   if (d.rest && !d.blocks.length) {
@@ -463,7 +461,7 @@ function renderDay() {
       html += `<section class="block px">
         <div class="block-head"><h3>${esc(b.t)}</h3></div>
         ${b.note ? `<div class="block-note">${esc(b.note)}</div>` : ''}
-        ${b.items.map((ex, ei) => exRow(ex, curWeek, curView, bi, ei)).join('')}
+        ${b.items.map((ex, ei) => exRow(ex, curWeek, curQ, bi, ei)).join('')}
       </section>`;
     });
 
@@ -479,9 +477,18 @@ function renderDay() {
   $view.querySelectorAll('[data-q]').forEach(b =>
     b.addEventListener('click', () => openModal(b.dataset.q)));
 
-  // обработчики: выполнение дня (всплывший день пишется в свою исходную неделю)
+  // обработчики: выполнение дня; после ВЫПОЛНЕНО — следующий по очереди
   $view.querySelectorAll('[data-done]').forEach(b =>
-    b.addEventListener('click', () => setDayStatus(effWeek, progKey, b.dataset.done || null)));
+    b.addEventListener('click', () => {
+      const st = b.dataset.done || null;
+      setDayStatus(curWeek, progKey, st);
+      if (st === 'done') {
+        const P = PROG() || [];
+        curQ++;
+        if (curQ >= QUEUE.length) { if (P[curWeek]) { curWeek++; } curQ = 0; }
+        render();
+      }
+    }));
 
   // обработчики: запись веса
   $view.querySelectorAll('[data-log]').forEach(btn =>
@@ -492,7 +499,7 @@ function renderDay() {
       if (!w && !note) { toast('ПУСТО — ВВЕДИ ВЕС ИЛИ ЗАМЕТКУ'); return; }
       store.entries.push({
         id: Date.now(), date: iso(new Date()), exName: btn.dataset.name,
-        week: effWeek, day: curView, weight: w, note, ts: new Date().toTimeString().slice(0, 5),
+        week: curWeek, day: progKey, weight: w, note, ts: new Date().toTimeString().slice(0, 5),
       });
       saveStore();
       toast('ЗАПИСАНО ■');
@@ -660,7 +667,7 @@ function renderDiary() {
   } else {
     dates.forEach(dt => {
       const list = byDate[dt];
-      const wd = DAY_NAMES[list[0].day] || '';
+      const wd = DAY_NAMES[list[0].day] || (String(list[0].day).startsWith('d') ? 'день ' + String(list[0].day).slice(1) : 'отдых');
       html += `<section class="block px diary-day">
         <div class="dhead"><h3>${dt.slice(8)}.${dt.slice(5, 7)}.${dt.slice(0, 4)}</h3><span>${wd} · неделя ${list[0].week}</span></div>
         ${list.map(e => `<div class="dentry">
@@ -688,6 +695,84 @@ function renderDiary() {
   document.getElementById('btnExport').addEventListener('click', exportJSON);
   document.getElementById('btnImport').addEventListener('click', () =>
     document.getElementById('importFile').click());
+}
+
+/* ---------- календарь: факты выполнения + точки-рекомендации ---------- */
+let calCursor = null; // первое число отображаемого месяца
+
+function doneDates() {
+  return Object.values(store.done)
+    .filter(s => s && s.status === 'done' && s.date)
+    .map(s => s.date);
+}
+function weekStreak(dates) {
+  // недель подряд с ≥1 тренировкой; текущая незавершённая неделя серию не рвёт
+  const set = new Set(dates);
+  const monday = new Date();
+  monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+  const hasInWeek = off => {
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday.getTime() - (off * 7 - i) * DAY_MS);
+      if (set.has(iso(d))) return true;
+    }
+    return false;
+  };
+  let n = 0, off = hasInWeek(0) ? 0 : 1;
+  while (hasInWeek(off)) { n++; off++; }
+  return n;
+}
+
+function renderCal() {
+  const now = new Date();
+  const todayIso = iso(now);
+  if (!calCursor) calCursor = new Date(now.getFullYear(), now.getMonth(), 1);
+  if (!store.recFrom) { store.recFrom = todayIso; saveStore(); } // «долгов» задним числом не рисуем
+  const rec = store.rec || REC_DEFAULT;
+  const dates = doneDates();
+  const doneSet = new Set(dates);
+  const monthKey = iso(calCursor).slice(0, 7);
+  const monthCount = dates.filter(d => d.startsWith(monthKey)).length;
+
+  // сетка 6 недель с понедельника
+  const first = new Date(calCursor);
+  const start = new Date(first);
+  start.setDate(1 - (first.getDay() + 6) % 7);
+  let cells = '';
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start.getTime() + i * DAY_MS);
+    const di = iso(d);
+    const inMonth = d.getMonth() === calCursor.getMonth();
+    const done = doneSet.has(di);
+    const isToday = di === todayIso;
+    // точка-рекомендация: только в своём месяце, с даты включения, если не выполнено
+    let dot = '';
+    if (inMonth && !done && rec.includes(wdKey(d)) && di >= store.recFrom) {
+      dot = `<span class="dot${di < todayIso ? ' warn' : ''}"></span>`;
+    }
+    cells += `<div class="calcell${inMonth ? ' inmonth' : ''}${done ? ' done' : ''}${isToday ? ' today' : ''}">${inMonth ? d.getDate() : ''}${dot}</div>`;
+  }
+
+  $view.innerHTML = `<div class="dayhead px"><h2>КАЛЕНДАРЬ</h2>
+    <div class="meta"><span>закрашено — выполнено · точка — рекомендация</span></div></div>
+  <section class="block px" style="padding:12px 14px">
+    <div style="font-size:20px">этот месяц: <b style="color:var(--accent);font-weight:400">${monthCount}</b> тренировок · всего: <b style="color:var(--accent);font-weight:400">${dates.length}</b> · серия: <b style="color:var(--accent);font-weight:400">${weekStreak(dates)}</b> нед.</div>
+  </section>
+  <section class="block px">
+    <div class="calnav">
+      <button class="toolbtn" data-cal="-1">◀</button>
+      <b style="font-size:20px">${String(calCursor.getMonth() + 1).padStart(2, '0')}.${calCursor.getFullYear()}</b>
+      <button class="toolbtn" data-cal="1">▶</button>
+    </div>
+    <div class="calgrid">${DAY_ORDER.map(k => `<div class="calwd">${DAY_NAMES[k]}</div>`).join('')}</div>
+    <div class="calgrid">${cells}</div>
+    <div style="padding:0 14px 12px;font-size:16px;color:var(--text-dim)">точка — день по твоему ритму (ИНФО → РЕКОМЕНДУЕМЫЙ РИТМ); тусклая точка в прошлом — рекомендация не закрыта. это ориентир, а не обязаловка</div>
+  </section>`;
+
+  $view.querySelectorAll('[data-cal]').forEach(b =>
+    b.addEventListener('click', () => {
+      calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() + +b.dataset.cal, 1);
+      render();
+    }));
 }
 
 /* ---------- статистика ---------- */
@@ -774,7 +859,7 @@ document.getElementById('importFile').addEventListener('change', e => {
     try {
       const data = JSON.parse(r.result);
       if (!Array.isArray(data.entries)) throw new Error('bad');
-      store = { entries: data.entries, meas: data.meas || {}, done: data.done || {}, startDate: data.startDate || null };
+      store = { entries: data.entries, meas: data.meas || {}, done: data.done || {}, startDate: data.startDate || null, rec: data.rec || store.rec, recFrom: data.recFrom || store.recFrom };
       saveStore(); toast('ИМПОРТИРОВАНО ▲'); render();
     } catch (err) { toast('ОШИБКА ФАЙЛА'); }
   };
@@ -842,13 +927,13 @@ async function importProgramFile(f) {
     <p>распознано недель: <b>${weeks.length}</b></p>
     <p style="color:var(--text-dim);font-size:18px">${list}</p>
     ${skipped}
-    <p style="color:var(--warn);font-size:18px">заменит текущую программу · старт цикла — сегодня, отметки выполнения сбросятся</p>
+    <p style="color:var(--warn);font-size:18px">заменит текущую программу · отметки выполнения сбросятся, очередь начнётся с дня 1</p>
     <div class="toolbar"><button class="toolbtn" data-ok>ПРИМЕНИТЬ</button><button class="toolbtn" data-x>ОТМЕНА</button></div>`);
   back.querySelector('[data-x]').addEventListener('click', closeModal);
   back.querySelector('[data-ok]').addEventListener('click', () => {
     programOverride = weeks;
-    store.done = {}; store.startDate = iso(new Date()); saveStore();
-    curWeek = 1; curView = TODAY.day; saveProgram(); closeModal(); render();
+    store.done = {}; saveStore();
+    curWeek = 1; curQ = 0; curView = 'day'; saveProgram(); closeModal(); render();
     toast('ПРОГРАММА ИМПОРТИРОВАНА ▲');
   });
 }
@@ -885,14 +970,11 @@ function renderInfo() {
     <div id="adminUsers" style="margin-top:10px">…</div>
   </section>` : ''}
 
-  <div class="dayhead px"><h2>СТАРТ ЦИКЛА</h2></div>
+  <div class="dayhead px"><h2>РЕКОМЕНДУЕМЫЙ РИТМ</h2></div>
   <section class="block px" style="padding:12px 14px">
-    <div style="font-size:20px">день 1 программы: <b style="color:var(--accent);font-weight:400">${anchorIso().split('-').reverse().join('.')}</b>${store.startDate ? '' : ' <span style="color:var(--text-dim);font-size:16px">(по умолчанию)</span>'}</div>
-    <div style="font-size:18px;color:var(--text-dim);margin:6px 0">по умолчанию день 1 — понедельник; сдвинь, если начинаешь в другой день — вся сетка переедет. отметки выполнения сбросятся</div>
-    <div class="toolbar"><button class="toolbtn" id="btnStartToday">▶ НАЧАТЬ С СЕГОДНЯ</button>${store.startDate ? '<button class="toolbtn danger" id="btnStartReset">СБРОС</button>' : ''}</div>
-    <div class="logrow" style="margin-top:10px">
-      <input type="date" id="startDatePick" value="${anchorIso()}" style="width:150px">
-      <button class="logbtn" id="btnStartDate">НАЧАТЬ С ДАТЫ</button>
+    <div style="font-size:18px;color:var(--text-dim);margin-bottom:8px">в какие дни недели планируешь тренироваться — на вкладке КАЛ появятся точки-ориентиры. это не расписание: очередь программы от них не зависит</div>
+    <div class="fontpick" style="flex-wrap:wrap">
+      ${DAY_ORDER.map(k => `<button class="exbtn ${(store.rec || REC_DEFAULT).includes(k) ? 'active' : ''}" data-rec-pick="${k}">${DAY_NAMES[k]}</button>`).join('')}
     </div>
   </section>
 
@@ -976,26 +1058,13 @@ function renderInfo() {
     } catch (e) { err.textContent = 'нет связи с сервером'; }
   });
 
-  const btnStartToday = document.getElementById('btnStartToday');
-  if (btnStartToday) btnStartToday.addEventListener('click', () => {
-    store.startDate = iso(new Date());
-    store.done = {}; // новый старт — чистый прогресс
-    saveStore(); render();
-    toast('ДЕНЬ 1 — СЕГОДНЯ ▶');
-  });
-  const btnStartReset = document.getElementById('btnStartReset');
-  if (btnStartReset) btnStartReset.addEventListener('click', () => {
-    store.startDate = null; saveStore(); render();
-  });
-  const btnStartDate = document.getElementById('btnStartDate');
-  if (btnStartDate) btnStartDate.addEventListener('click', () => {
-    const v = document.getElementById('startDatePick').value;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { toast('ВЫБЕРИ ДАТУ'); return; }
-    store.startDate = v;
-    store.done = {}; // новый старт — чистый прогресс
-    saveStore(); render();
-    toast('ДЕНЬ 1 — ' + v.slice(8) + '.' + v.slice(5, 7) + ' ▶');
-  });
+  $view.querySelectorAll('[data-rec-pick]').forEach(b =>
+    b.addEventListener('click', () => {
+      const cur = new Set(store.rec || REC_DEFAULT);
+      if (cur.has(b.dataset.recPick)) cur.delete(b.dataset.recPick); else cur.add(b.dataset.recPick);
+      store.rec = DAY_ORDER.filter(k => cur.has(k));
+      saveStore(); render();
+    }));
 
   $view.querySelectorAll('[data-theme-pick]').forEach(b =>
     b.addEventListener('click', () => {
@@ -1119,6 +1188,7 @@ function render() {
   renderNav();
   if (curView === 'diary') renderDiary();
   else if (curView === 'stats') renderStats();
+  else if (curView === 'cal') renderCal();
   else if (curView === 'info') renderInfo();
   else if (curView === 'import') renderImport();
   else renderDay();
@@ -1159,6 +1229,6 @@ function renderGate() {
 
 (async () => {
   await syncInit();
-  if (remote.token) { curWeek = TODAY.week; curView = TODAY.day; } // открываемся на сегодняшний день
+  if (remote.token) gotoCursor(); // открываемся на текущий день очереди
   render();
 })();
