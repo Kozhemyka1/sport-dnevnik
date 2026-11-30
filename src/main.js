@@ -19,10 +19,11 @@ function loadStore() {
         startDate: d.startDate || null, // legacy: якорь старта (больше не используется в UI)
         rec: Array.isArray(d.rec) ? d.rec : null, // рекомендуемые дни недели (mon..sun)
         recFrom: d.recFrom || null,  // с какой даты рисовать точки-рекомендации
+        progress: d.progress || null, // точка продвижения очереди {week, q, date}
       };
     }
   } catch (e) { /* повреждённые данные — начинаем с чистого */ }
-  return { entries: [], meas: {}, done: {}, startDate: null, rec: null, recFrom: null };
+  return { entries: [], meas: {}, done: {}, startDate: null, rec: null, recFrom: null, progress: null };
 }
 function saveLocal() { localStorage.setItem(LS_KEY, JSON.stringify(store)); }
 function saveStore() {
@@ -167,6 +168,7 @@ async function syncInit() {
         startDate: sd.startDate || null,
         rec: sd.rec || store.rec || null,
         recFrom: sd.recFrom || store.recFrom || null,
+        progress: sd.progress || store.progress || null,
       };
       saveLocal();
     } else if (store.entries.length || store.startDate || Object.keys(store.done).length) {
@@ -224,13 +226,57 @@ let curView = 'day'; // 'day' | 'diary' | 'stats' | 'cal' | 'info' | 'import'
 let curQ = 0; // позиция в очереди недели (0..6)
 let editMode = false;
 
-// открыть первый невыполненный тренировочный день — «текущий» по факту
+// открыть актуальную позицию очереди
 function gotoCursor() {
-  const c = cursorInfo();
-  const P = PROG() || [];
-  if (c) { curWeek = c.week; curQ = Math.max(0, QUEUE.indexOf(c.progKey)); }
-  else { curWeek = P.length || 1; curQ = 0; }
+  const c = currentPosition();
+  curWeek = c.week; curQ = c.q;
   curView = 'day';
+}
+
+/* Продвижение очереди по календарным дням:
+   - выполненная тренировка остаётся на экране до конца своего дня;
+   - дальше каждый календарный день — следующая позиция (дни отдыха проходят сами);
+   - на невыполненной тренировке очередь замирает, пока её не закроют. */
+function nextPos(pos) {
+  const P = PROG() || [];
+  if (pos.q + 1 < QUEUE.length) return { week: pos.week, q: pos.q + 1 };
+  if (P[pos.week]) return { week: pos.week + 1, q: 0 };
+  return null; // конец программы
+}
+function deriveProgress() {
+  // восстанавливаем точку продвижения из последней отметки done/skipped с датой
+  let best = null;
+  for (const [k, st] of Object.entries(store.done)) {
+    if (!st || !st.date) continue;
+    const [w, pk] = k.split(':');
+    const q = QUEUE.indexOf(pk);
+    if (q < 0) continue;
+    const rec = { week: +w, q, date: st.date };
+    if (!best || (st.date + String(rec.week * 10 + rec.q).padStart(3, '0')) >
+                 (best.date + String(best.week * 10 + best.q).padStart(3, '0'))) best = rec;
+  }
+  return best;
+}
+function currentPosition() {
+  const P = PROG() || [];
+  const prog = store.progress || deriveProgress();
+  if (!prog) {
+    const c = cursorInfo();
+    if (c) return { week: c.week, q: Math.max(0, QUEUE.indexOf(c.progKey)) };
+    return { week: P.length || 1, q: 0 };
+  }
+  const today = iso(new Date());
+  const daysPassed = Math.max(0, Math.round((new Date(today) - new Date(prog.date)) / DAY_MS));
+  let pos = { week: prog.week, q: prog.q };
+  for (let i = 0; i < daysPassed; i++) {
+    const next = nextPos(pos);
+    if (!next) break;
+    pos = next;
+    const pk = QUEUE[pos.q];
+    if (pk !== 'rest' && !dayStatus(pos.week, pk)) break; // невыполненная тренировка — стоп
+  }
+  if (!P[pos.week - 1]) return { week: P.length || 1, q: 0 };
+  return pos;
 }
 
 /* ---------- шаблоны для редактора программы ---------- */
@@ -267,20 +313,24 @@ function esc(s) {
 function renderDate() {
   const now = new Date();
   const P = PROG() || [];
-  const c = cursorInfo();
+  const c = currentPosition();
+  const wk = P[c.week - 1];
+  const pk = QUEUE[c.q];
+  const dd = wk ? (wk.days[pk] || wk.days.rest) : null;
+  const st = pk !== 'rest' ? dayStatus(c.week, pk) : null;
+  const line = !wk ? '' : pk === 'rest' ? '<br>сегодня: <b>отдых + мобилити</b>'
+    : st && st.status === 'done' ? `<br>сегодня: <b>${esc(dd.title)}</b> ✓`
+    : `<br>очередь: неделя <b>${c.week}</b> · ${esc(dd.title)}`;
   document.getElementById('dateNow').innerHTML =
-    `<b>${WD[now.getDay()]}</b> ${iso(now).split('-').reverse().join('.')}` +
-    (P.length
-      ? (c ? `<br>очередь: неделя <b>${c.week}</b> · ${esc(c.title)}` : `<br>цикл завершён ■`)
-      : '');
+    `<b>${WD[now.getDay()]}</b> ${iso(now).split('-').reverse().join('.')}` + line;
 }
 
 /* ---------- навигация ---------- */
 function renderNav() {
   const P = PROG() || [];
-  const cursor = cursorInfo();
+  const cursor = currentPosition();
   $weekNav.innerHTML = P.map(w =>
-    `<button class="navbtn ${w.n === curWeek ? 'active' : ''} ${cursor && w.n === cursor.week ? 'today-mark' : ''}" data-week="${w.n}">
+    `<button class="navbtn ${w.n === curWeek ? 'active' : ''} ${w.n === cursor.week ? 'today-mark' : ''}" data-week="${w.n}">
       НЕД ${w.n}<small>${esc(w.theme)}</small>
     </button>`).join('') +
     `<button class="navbtn editbtn ${editMode ? 'active' : ''}" data-edit="1" title="Режим правки программы">✎</button>`;
@@ -288,7 +338,7 @@ function renderNav() {
     b.addEventListener('click', () => {
       curWeek = +b.dataset.week;
       if (curView !== 'day') curView = 'day';
-      if (cursor && cursor.week === curWeek) curQ = Math.max(0, QUEUE.indexOf(cursor.progKey));
+      if (cursor.week === curWeek) curQ = cursor.q;
       render();
     }));
   $weekNav.querySelector('[data-edit]').addEventListener('click', () => { editMode = !editMode; render(); });
@@ -389,13 +439,13 @@ function renderDay() {
     document.getElementById('btnNewWeek').addEventListener('click', () => {
       programOverride = [newWeek(1)];
       if (!metaOverride) { metaOverride = JSON.parse(JSON.stringify(STARTER_META_INFO)); saveMeta(); }
-      store.done = {}; saveStore(); // новая программа — чистый прогресс
+      store.done = {}; store.progress = null; saveStore(); // новая программа — чистый прогресс
       curWeek = 1; curQ = 0; curView = 'day'; saveProgram(); render();
     });
     document.getElementById('btnLoadBase').addEventListener('click', () => {
       programOverride = JSON.parse(JSON.stringify(STARTER_WEEKS));
       if (!metaOverride) { metaOverride = JSON.parse(JSON.stringify(STARTER_META_INFO)); saveMeta(); }
-      store.done = {}; saveStore();
+      store.done = {}; store.progress = null; saveStore();
       curWeek = 1; curQ = 0; curView = 'day'; saveProgram(); render();
       toast('ШАБЛОН ЗАГРУЖЕН ▼');
     });
@@ -409,9 +459,9 @@ function renderDay() {
 
   if (editMode) { renderDayEdit(P, wk, d); return; }
 
-  // курсор: первый невыполненный тренировочный день — он «текущий», даты не важны
-  const cursor = cursorInfo();
-  const isCursor = !!(cursor && cursor.week === curWeek && cursor.progKey === progKey && !d.rest);
+  // актуальная позиция: выполненный день держится до конца дня, отдых идёт по датам
+  const cur = currentPosition();
+  const isCursor = cur.week === curWeek && cur.q === curQ;
   const badge = isCursor ? '<span class="today-badge cursor-badge">ТЕКУЩИЙ</span>' : '';
   const dayLbl = d.rest ? `отдых · позиция ${curQ + 1} из ${QUEUE.length}` : `день ${progKey.slice(1)} недели ${curWeek} · позиция ${curQ + 1} из ${QUEUE.length}`;
 
@@ -441,11 +491,12 @@ function renderDay() {
         <button class="toolbtn" data-done="">ОТМЕНИТЬ</button></div>`;
     }
   }
-  if (!cursor && P.length) {
+  if (!cursorInfo() && P.length) {
     html += `<div class="donebar px"><span class="donestatus done">ЦИКЛ ЗАВЕРШЁН ■ все тренировки выполнены</span></div>`;
   }
-  if (d.rest && cursor && cursor.week === curWeek && QUEUE.indexOf(cursor.progKey) > curQ) {
-    html += `<div class="donebar px"><span class="donestatus wait">следом по очереди: ${esc(cursor.title)} · неделя ${cursor.week}</span></div>`;
+  const nextUndone = cursorInfo();
+  if (d.rest && nextUndone && nextUndone.week === curWeek && QUEUE.indexOf(nextUndone.progKey) > curQ) {
+    html += `<div class="donebar px"><span class="donestatus wait">следом по очереди: ${esc(nextUndone.title)} · неделя ${nextUndone.week}</span></div>`;
   }
 
   if (d.rest && !d.blocks.length) {
@@ -477,16 +528,16 @@ function renderDay() {
   $view.querySelectorAll('[data-q]').forEach(b =>
     b.addEventListener('click', () => openModal(b.dataset.q)));
 
-  // обработчики: выполнение дня; после ВЫПОЛНЕНО — следующий по очереди
+  // обработчики: выполнение дня; день остаётся на экране до конца дня,
+  // продвижение по календарным дням считает currentPosition()
   $view.querySelectorAll('[data-done]').forEach(b =>
     b.addEventListener('click', () => {
       const st = b.dataset.done || null;
-      setDayStatus(curWeek, progKey, st);
-      if (st === 'done') {
-        const P = PROG() || [];
-        curQ++;
-        if (curQ >= QUEUE.length) { if (P[curWeek]) { curWeek++; } curQ = 0; }
-        render();
+      if (st) {
+        store.progress = { week: curWeek, q: curQ, date: iso(new Date()) };
+        setDayStatus(curWeek, progKey, st); // setDayStatus сохраняет store (включая progress) и рендерит
+      } else {
+        setDayStatus(curWeek, progKey, null);
       }
     }));
 
@@ -859,7 +910,7 @@ document.getElementById('importFile').addEventListener('change', e => {
     try {
       const data = JSON.parse(r.result);
       if (!Array.isArray(data.entries)) throw new Error('bad');
-      store = { entries: data.entries, meas: data.meas || {}, done: data.done || {}, startDate: data.startDate || null, rec: data.rec || store.rec, recFrom: data.recFrom || store.recFrom };
+      store = { entries: data.entries, meas: data.meas || {}, done: data.done || {}, startDate: data.startDate || null, rec: data.rec || store.rec, recFrom: data.recFrom || store.recFrom, progress: data.progress || store.progress || null };
       saveStore(); toast('ИМПОРТИРОВАНО ▲'); render();
     } catch (err) { toast('ОШИБКА ФАЙЛА'); }
   };
@@ -932,7 +983,7 @@ async function importProgramFile(f) {
   back.querySelector('[data-x]').addEventListener('click', closeModal);
   back.querySelector('[data-ok]').addEventListener('click', () => {
     programOverride = weeks;
-    store.done = {}; saveStore();
+    store.done = {}; store.progress = null; saveStore();
     curWeek = 1; curQ = 0; curView = 'day'; saveProgram(); closeModal(); render();
     toast('ПРОГРАММА ИМПОРТИРОВАНА ▲');
   });
