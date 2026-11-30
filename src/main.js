@@ -307,7 +307,7 @@ function renderNav() {
     `<button class="navbtn" data-q="1" title="Следующий день программы">▶</button>` +
     `<button class="navbtn ${curView === 'diary' ? 'active' : ''}" data-day="diary">ДНЕВ<br>НИК</button>` +
     `<button class="navbtn ${curView === 'stats' ? 'active' : ''}" data-day="stats">СТАТ</button>` +
-    `<button class="navbtn ${curView === 'cal' ? 'active' : ''}" data-day="cal">КАЛ</button>` +
+    `<button class="navbtn ${curView === 'cal' ? 'active' : ''}" data-day="cal" title="Календарь" aria-label="Календарь"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" style="display:block;margin:2px auto"><rect x="2" y="3" width="12" height="11"/><path d="M2 6h12M5 1v3M11 1v3"/><path d="M5 9h1M8 9h1M11 9h1M5 12h1M8 12h1" stroke-width="1.6"/></svg></button>` +
     `<button class="navbtn ${curView === 'info' ? 'active' : ''}" data-day="info">ИНФО</button>` +
     `<button class="navbtn ${curView === 'import' ? 'active' : ''}" data-day="import">ИМП<br>ОРТ</button>`;
   $dayNav.querySelectorAll('[data-day]').forEach(b =>
