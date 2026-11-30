@@ -305,11 +305,11 @@ function renderNav() {
       ДЕНЬ ${curQ + 1}<small>${dd ? (dd.rest ? 'отдых' : 'тренировка') : ''}</small>${badge}
     </button>` +
     `<button class="navbtn" data-q="1" title="Следующий день программы">▶</button>` +
-    `<button class="navbtn ${curView === 'diary' ? 'active' : ''}" data-day="diary">ДНЕВ<br>НИК</button>` +
-    `<button class="navbtn ${curView === 'stats' ? 'active' : ''}" data-day="stats">СТАТ</button>` +
+    `<button class="navbtn ${curView === 'diary' ? 'active' : ''}" data-day="diary" title="Дневник" aria-label="Дневник"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" style="display:block;margin:2px auto"><rect x="3" y="2" width="10" height="12"/><path d="M5 2v12"/><path d="M7 5h3M7 8h3M7 11h3"/></svg></button>` +
+    `<button class="navbtn ${curView === 'stats' ? 'active' : ''}" data-day="stats" title="Статистика" aria-label="Статистика"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" style="display:block;margin:2px auto"><path d="M2 2v12h12"/><path d="M5 12V9M8 12V6M11 12V3" stroke-width="2"/></svg></button>` +
     `<button class="navbtn ${curView === 'cal' ? 'active' : ''}" data-day="cal" title="Календарь" aria-label="Календарь"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" style="display:block;margin:2px auto"><rect x="2" y="3" width="12" height="11"/><path d="M2 6h12M5 1v3M11 1v3"/><path d="M5 9h1M8 9h1M11 9h1M5 12h1M8 12h1" stroke-width="1.6"/></svg></button>` +
-    `<button class="navbtn ${curView === 'info' ? 'active' : ''}" data-day="info">ИНФО</button>` +
-    `<button class="navbtn ${curView === 'import' ? 'active' : ''}" data-day="import">ИМП<br>ОРТ</button>`;
+    `<button class="navbtn ${curView === 'info' ? 'active' : ''}" data-day="info" title="Инфо и настройки" aria-label="Инфо и настройки"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" style="display:block;margin:2px auto"><circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6L13 13M13 3l-1.4 1.4M4.4 11.6L3 13"/></svg></button>` +
+    `<button class="navbtn ${curView === 'import' ? 'active' : ''}" data-day="import" title="Импорт программы" aria-label="Импорт программы"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" style="display:block;margin:2px auto"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M2 10v4h12v-4"/></svg></button>`;
   $dayNav.querySelectorAll('[data-day]').forEach(b =>
     b.addEventListener('click', () => { curView = b.dataset.day; render(); }));
   $dayNav.querySelectorAll('[data-q]').forEach(b =>
