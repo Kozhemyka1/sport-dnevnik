@@ -347,18 +347,20 @@ function renderNav() {
     }));
   $weekNav.querySelector('[data-edit]').addEventListener('click', () => { editMode = !editMode; render(); });
 
-  // очередь: стрелки по дням программы + центральная кнопка «к текущему»
+  // все дни недели доступны напрямую, одним нажатием
   const wk = P[curWeek - 1];
-  const pk = QUEUE[curQ];
-  const dd = wk ? (wk.days[pk] || wk.days.rest) : null;
-  const st = pk !== 'rest' ? store.done[curWeek + ':' + pk] : null;
-  const badge = st ? `<small class="stmark">${st.status === 'done' ? '✓' : '✗'}</small>` : '';
-  $dayNav.innerHTML =
-    `<button class="navbtn" data-q="-1" title="Предыдущий день программы">◀</button>` +
-    `<button class="navbtn ${curView === 'day' ? 'active' : ''}" data-q="cur" title="Перейти к текущему невыполненному дню">
-      ДЕНЬ ${curQ + 1}<small>${dd ? (dd.rest ? 'отдых' : 'тренировка') : ''}</small>${badge}
-    </button>` +
-    `<button class="navbtn" data-q="1" title="Следующий день программы">▶</button>` +
+  const dayButtons = QUEUE.map((qKey, i) => {
+    const day = wk ? (wk.days[qKey] || wk.days.rest) : null;
+    const isRest = qKey === 'rest' || !!(day && day.rest);
+    const st = day && !isRest ? store.done[curWeek + ':' + qKey] : null;
+    const badge = st ? `<small class="stmark">${st.status === 'done' ? '✓' : '✗'}</small>` : '';
+    const label = isRest ? 'ОТД' : 'Д' + qKey.slice(1);
+    const kind = day ? (isRest ? 'отдых' : 'тренировка') : '';
+    return `<button class="navbtn ${curView === 'day' && curQ === i ? 'active' : ''} ${cursor.week === curWeek && cursor.q === i ? 'today-mark' : ''}" data-q="${i}" title="${label}: ${kind}">
+      ${label}<small>${kind}</small>${badge}
+    </button>`;
+  }).join('');
+  $dayNav.innerHTML = dayButtons +
     `<button class="navbtn ${curView === 'diary' ? 'active' : ''}" data-day="diary" title="Дневник" aria-label="Дневник"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" style="display:block;margin:2px auto"><rect x="3" y="2" width="10" height="12"/><path d="M5 2v12"/><path d="M7 5h3M7 8h3M7 11h3"/></svg></button>` +
     `<button class="navbtn ${curView === 'stats' ? 'active' : ''}" data-day="stats" title="Статистика" aria-label="Статистика"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" style="display:block;margin:2px auto"><path d="M2 2v12h12"/><path d="M5 12V9M8 12V6M11 12V3" stroke-width="2"/></svg></button>` +
     `<button class="navbtn ${curView === 'cal' ? 'active' : ''}" data-day="cal" title="Календарь" aria-label="Календарь"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" style="display:block;margin:2px auto"><rect x="2" y="3" width="12" height="11"/><path d="M2 6h12M5 1v3M11 1v3"/><path d="M5 9h1M8 9h1M11 9h1M5 12h1M8 12h1" stroke-width="1.6"/></svg></button>` +
@@ -368,12 +370,8 @@ function renderNav() {
     b.addEventListener('click', () => { curView = b.dataset.day; render(); }));
   $dayNav.querySelectorAll('[data-q]').forEach(b =>
     b.addEventListener('click', () => {
-      const v = b.dataset.q;
-      if (v === 'cur') { gotoCursor(); render(); return; }
+      curQ = +b.dataset.q;
       curView = 'day';
-      curQ += +v;
-      if (curQ >= QUEUE.length) { if (P[curWeek]) { curWeek++; curQ = 0; } else curQ = QUEUE.length - 1; }
-      if (curQ < 0) { if (curWeek > 1) { curWeek--; curQ = QUEUE.length - 1; } else curQ = 0; }
       render();
     }));
 }
@@ -504,7 +502,15 @@ function renderDay() {
   }
 
   if (d.rest && !d.blocks.length) {
-    html += `<section class="block px"><div class="restbox"><div class="big">ОТДЫХ<br><br>сон · еда · прогулка<br>мягкая растяжка по желанию</div></div></section>`;
+    html += `<section class="block px"><div class="restbox">
+      <div class="big">ОТДЫХ</div>
+      <ul class="restrec">
+        <li><b>Сон и питание:</b> спи 7,5–9 часов, ешь в обычном режиме и пей достаточно воды.</li>
+        <li><b>Спокойная прогулка:</b> 20–30 минут в комфортном темпе, по возможности с дыханием носом.</li>
+        <li><b>Мягкая мобилити:</b> 5–10 минут для голеностопа, таза и грудного отдела, без боли и форсирования.</li>
+        <li><b>Без перегрузки:</b> сегодня без интенсивных интервалов и работы до отказа.</li>
+      </ul>
+    </div></section>`;
   } else {
     if (!d.rest) {
       const warm = d.warm || WARMUP;
