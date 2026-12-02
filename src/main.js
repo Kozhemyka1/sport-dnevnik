@@ -1039,9 +1039,10 @@ function renderInfo() {
       ${Object.entries(THEMES).map(([k, t]) =>
         `<button class="themesw ${k === curTheme ? 'active' : ''}" data-theme-pick="${k}" style="background:${t.sw}" title="${t.name}" aria-label="Тема: ${t.name}"></button>`).join('')}
     </div>
-    <div class="fontpick">
+    <div class="fontpick" style="flex-wrap:wrap">
       <button class="exbtn ${curFont === 'px' ? 'active' : ''}" data-font-pick="px">ПИКСЕЛЬ</button>
       <button class="exbtn ${curFont === 'mono' ? 'active' : ''}" data-font-pick="mono" style="font-family:'JetBrains Mono',monospace">МОНО</button>
+      <button class="exbtn ${curFont === 'cyber' ? 'active' : ''}" data-font-pick="cyber" style="font-family:'Exo 2',sans-serif">КИБЕР</button>
     </div>
   </section>
 

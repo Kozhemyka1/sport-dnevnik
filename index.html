@@ -14,8 +14,15 @@
 <meta name="apple-mobile-web-app-title" content="СПОРТ">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=JetBrains+Mono:wght@400;700&family=Exo+2:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+@font-face{
+  font-family:'Pinnacle';
+  src:url('./assets/fonts/Pinnacle-Bold.woff2') format('woff2');
+  font-weight:700;
+  font-style:normal;
+  font-display:swap;
+}
 :root{
   --bg: #000000;
   --panel: #0a0a0a;
@@ -55,9 +62,12 @@ body[data-theme="light"]{
 }
 body[data-theme="lemon"]{
   --bg:#e8ec00; --panel:rgba(45,47,44,.62); --line:#1b1c17; --line-dim:#737765;
-  --text:#f4f5ef; --text-dim:#d8dad1; --text-bright:#ffffff;
+  --text:#ffffff; --text-dim:#f4f5ef; --text-bright:#ffffff;
   --accent:#f5f7a1; --accent-dim:#565a2e; --warn:#ffd27a; --danger:#ff9b9b; --shadow:#303128;
 }
+body[data-theme="lemon"] h1,
+body[data-theme="lemon"] h2,
+body[data-theme="lemon"] h3{color:var(--accent)}
 body[data-theme="lemon"] .px{border-radius:12px}
 body[data-theme="lemon"] .navbtn,
 body[data-theme="lemon"] .qbtn,
@@ -85,6 +95,50 @@ body[data-font="mono"] .navbtn{font-size:10px}
 body[data-font="mono"] .navbtn small{font-size:11px}
 body[data-font="mono"] .ex-name{font-size:18px}
 body[data-font="mono"] .gate-logo{font-size:26px}
+/* киберпанк: PINNACLE для заголовков, Exo 2 для интерфейса */
+body[data-font="cyber"]{
+  --px-head:'Pinnacle',sans-serif;
+  --px-body:'Exo 2',sans-serif;
+  font-size:17px;
+}
+body[data-font="cyber"] h1{font-size:18px;letter-spacing:1px;font-weight:700}
+body[data-font="cyber"] h2,
+body[data-font="cyber"] h3{font-weight:700;letter-spacing:.5px}
+body[data-font="cyber"] h2,
+body[data-font="cyber"] .dayhead h2{font-size:15px}
+body[data-font="cyber"] h3,
+body[data-font="cyber"] .modal h3{font-size:13px}
+body[data-font="cyber"] .gate-logo{font-size:26px;letter-spacing:1px}
+body[data-font="cyber"] .navbtn,
+body[data-font="cyber"] .qbtn,
+body[data-font="cyber"] .logbtn,
+body[data-font="cyber"] .toolbtn,
+body[data-font="cyber"] .exbtn,
+body[data-font="cyber"] .today-badge,
+body[data-font="cyber"] .donestatus,
+body[data-font="cyber"] .stval,
+body[data-font="cyber"] .stdate{font-family:var(--px-body);font-weight:600}
+body[data-font="cyber"] .navbtn{font-size:11px}
+body[data-font="cyber"] .navbtn small{font-size:12px;font-weight:500}
+body[data-font="cyber"] .today-badge{font-size:9px}
+body[data-font="cyber"] .qbtn{font-size:12px}
+body[data-font="cyber"] .logrow input,
+body[data-font="cyber"] .einput{font-size:12px}
+body[data-font="cyber"] .logbtn,
+body[data-font="cyber"] .toolbtn,
+body[data-font="cyber"] .exbtn{font-size:11px}
+body[data-font="cyber"] .donestatus{font-size:11px}
+body[data-font="cyber"] .stval,
+body[data-font="cyber"] .stdate{font-size:9px}
+body[data-font="cyber"] .date-now{font-size:16px}
+body[data-font="cyber"] .weekinfo .hint,
+body[data-font="cyber"] .dayhead .meta,
+body[data-font="cyber"] .ex-scheme{font-size:16px}
+body[data-font="cyber"] .ex-name{font-size:20px;font-weight:600}
+body[data-font="cyber"] .lastlog{font-size:15px}
+body[data-font="cyber"] details.px summary{font-size:12px}
+body[data-font="cyber"] details.px li{font-size:17px}
+body[data-font="cyber"] .elabel{font-size:14px}
 *{box-sizing:border-box;margin:0;padding:0}
 html{background:var(--bg)}
 body{
@@ -151,7 +205,8 @@ nav.days{display:grid;grid-template-columns:repeat(10,1fr);gap:8px;margin-bottom
   border:1px solid var(--accent);padding:3px 6px;margin-left:10px;vertical-align:middle;
 }
 
-section.block{margin-bottom:14px}
+section.block,
+details.block{margin-bottom:14px}
 .block-head{
   padding:10px 14px;border-bottom:2px solid var(--line);
   display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;
@@ -320,7 +375,7 @@ footer{margin-top:34px;text-align:center;color:var(--line);font-size:17px}
 .fontpick{display:flex;gap:8px;margin-top:12px}
 
 /* выполнение дня / курсор */
-.donebar{display:flex;gap:10px;align-items:center;padding:10px 14px;flex-wrap:wrap}
+.donebar{display:flex;gap:10px;align-items:center;padding:10px 14px;flex-wrap:wrap;margin-bottom:14px}
 input[type=date]{color-scheme:dark}
 body[data-theme="light"] input[type=date]{color-scheme:light}
 .donestatus{font-family:var(--px-head);font-size:9px;color:var(--text-dim)}
@@ -365,6 +420,6 @@ body[data-theme="light"] input[type=date]{color-scheme:light}
 <input type="file" id="importFile" accept="application/json" hidden>
 <input type="file" id="progFile" accept=".txt,.md,.docx" hidden>
 
-<script type="module" src="./src/main.js?v=20261202c"></script>
+<script type="module" src="./src/main.js?v=20261202d"></script>
 </body>
 </html>
