@@ -54,9 +54,9 @@ body[data-theme="light"]{
   --accent:#1d7a2f; --accent-dim:#bfe3c6; --warn:#9a6b1d; --danger:#b03030; --shadow:#d5d5c9;
 }
 body[data-theme="lemon"]{
-  --bg:#f1f500; --panel:rgba(88,90,84,.38); --line:#24251e; --line-dim:#565949;
-  --text:#171812; --text-dim:#34362e; --text-bright:#080906;
-  --accent:#10110d; --accent-dim:#5c6034; --warn:#5f3900; --danger:#7e1c1c; --shadow:#303128;
+  --bg:#e8ec00; --panel:rgba(45,47,44,.62); --line:#1b1c17; --line-dim:#737765;
+  --text:#f4f5ef; --text-dim:#d8dad1; --text-bright:#ffffff;
+  --accent:#f5f7a1; --accent-dim:#565a2e; --warn:#ffd27a; --danger:#ff9b9b; --shadow:#303128;
 }
 body[data-theme="lemon"] .px{border-radius:12px}
 body[data-theme="lemon"] .navbtn,
@@ -67,6 +67,11 @@ body[data-theme="lemon"] .exbtn,
 body[data-theme="lemon"] .themesw,
 body[data-theme="lemon"] .logrow input,
 body[data-theme="lemon"] .einput{border-radius:7px}
+body[data-theme="lemon"] .logrow input,
+body[data-theme="lemon"] .einput,
+body[data-theme="lemon"] .exbtn{background:rgba(24,26,23,.82)}
+body[data-theme="lemon"] .calcell.done{color:#10110d}
+body[data-theme="lemon"] .gate{background:var(--panel);border:2px solid var(--line);border-radius:12px;box-shadow:4px 4px 0 var(--shadow)}
 /* альтернативный шрифт: моноширинный вместо пиксельного */
 body[data-font="mono"]{
   --px-head:'JetBrains Mono', monospace;
@@ -317,8 +322,7 @@ footer{margin-top:34px;text-align:center;color:var(--line);font-size:17px}
 /* выполнение дня / курсор */
 .donebar{display:flex;gap:10px;align-items:center;padding:10px 14px;flex-wrap:wrap}
 input[type=date]{color-scheme:dark}
-body[data-theme="light"] input[type=date],
-body[data-theme="lemon"] input[type=date]{color-scheme:light}
+body[data-theme="light"] input[type=date]{color-scheme:light}
 .donestatus{font-family:var(--px-head);font-size:9px;color:var(--text-dim)}
 .donestatus.done{color:var(--accent)}
 .donestatus.skipped{color:var(--danger)}
@@ -361,6 +365,6 @@ body[data-theme="lemon"] input[type=date]{color-scheme:light}
 <input type="file" id="importFile" accept="application/json" hidden>
 <input type="file" id="progFile" accept=".txt,.md,.docx" hidden>
 
-<script type="module" src="./src/main.js?v=20261202b"></script>
+<script type="module" src="./src/main.js?v=20261202c"></script>
 </body>
 </html>
