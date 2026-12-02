@@ -39,6 +39,7 @@ const THEMES = {
   blue:  { name: 'СИНЯЯ',    sw: '#4da3ff', bg: '#000000' },
   pink:  { name: 'РОЗОВАЯ',  sw: '#ff5cb8', bg: '#000000' },
   light: { name: 'СВЕТЛАЯ',  sw: '#1d7a2f', bg: '#f2f2ec' },
+  lemon: { name: 'ЛИМОН',    sw: '#f1f500', bg: '#f1f500' },
 };
 let curTheme = localStorage.getItem('sportlog.theme') || 'term';
 let curFont = localStorage.getItem('sportlog.font') || 'px';

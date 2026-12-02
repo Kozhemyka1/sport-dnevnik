@@ -53,6 +53,11 @@ body[data-theme="light"]{
   --text:#4a4a44; --text-dim:#8a8a80; --text-bright:#181814;
   --accent:#1d7a2f; --accent-dim:#bfe3c6; --warn:#9a6b1d; --danger:#b03030; --shadow:#d5d5c9;
 }
+body[data-theme="lemon"]{
+  --bg:#f1f500; --panel:#f8f9dc; --line:#24251e; --line-dim:#a3a66d;
+  --text:#34352d; --text-dim:#555747; --text-bright:#10110d;
+  --accent:#171812; --accent-dim:#b8bd45; --warn:#754400; --danger:#9c2222; --shadow:#303128;
+}
 /* альтернативный шрифт: моноширинный вместо пиксельного */
 body[data-font="mono"]{
   --px-head:'JetBrains Mono', monospace;
@@ -303,7 +308,9 @@ footer{margin-top:34px;text-align:center;color:var(--line);font-size:17px}
 /* выполнение дня / курсор */
 .donebar{display:flex;gap:10px;align-items:center;padding:10px 14px;flex-wrap:wrap}
 input[type=date]{color-scheme:dark}
-body[data-theme="light"] input[type=date]{color-scheme:light}.donestatus{font-family:var(--px-head);font-size:9px;color:var(--text-dim)}
+body[data-theme="light"] input[type=date],
+body[data-theme="lemon"] input[type=date]{color-scheme:light}
+.donestatus{font-family:var(--px-head);font-size:9px;color:var(--text-dim)}
 .donestatus.done{color:var(--accent)}
 .donestatus.skipped{color:var(--danger)}
 .donestatus.wait{color:var(--warn)}
@@ -345,6 +352,6 @@ body[data-theme="light"] input[type=date]{color-scheme:light}.donestatus{font-fa
 <input type="file" id="importFile" accept="application/json" hidden>
 <input type="file" id="progFile" accept=".txt,.md,.docx" hidden>
 
-<script type="module" src="./src/main.js?v=20261130e"></script>
+<script type="module" src="./src/main.js?v=20261202"></script>
 </body>
 </html>
