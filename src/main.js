@@ -20,10 +20,11 @@ function loadStore() {
         rec: Array.isArray(d.rec) ? d.rec : null, // рекомендуемые дни недели (mon..sun)
         recFrom: d.recFrom || null,  // с какой даты рисовать точки-рекомендации
         progress: d.progress || null, // точка продвижения очереди {week, q, date}
+        trackedEx: Array.isArray(d.trackedEx) ? d.trackedEx : [], // упражнения, выбранные для статистики
       };
     }
   } catch (e) { /* повреждённые данные — начинаем с чистого */ }
-  return { entries: [], meas: {}, done: {}, startDate: null, rec: null, recFrom: null, progress: null };
+  return { entries: [], meas: {}, done: {}, startDate: null, rec: null, recFrom: null, progress: null, trackedEx: [] };
 }
 function saveLocal() { localStorage.setItem(LS_KEY, JSON.stringify(store)); }
 function saveStore() {
@@ -160,7 +161,8 @@ async function syncInit() {
     const sd = state.diary;
     const serverHasDiary = !!(sd && (
       (Array.isArray(sd.entries) && sd.entries.length) || sd.startDate ||
-      (sd.done && Object.keys(sd.done).length)));
+      (sd.done && Object.keys(sd.done).length) ||
+      (Array.isArray(sd.trackedEx) && sd.trackedEx.length)));
     if (serverHasDiary) {  // сервер новее локального — сервер главный
       store = {
         entries: sd.entries || [],
@@ -170,9 +172,10 @@ async function syncInit() {
         rec: sd.rec || store.rec || null,
         recFrom: sd.recFrom || store.recFrom || null,
         progress: sd.progress || store.progress || null,
+        trackedEx: Array.isArray(sd.trackedEx) ? sd.trackedEx : (store.trackedEx || []),
       };
       saveLocal();
-    } else if (store.entries.length || store.startDate || Object.keys(store.done).length) {
+    } else if (store.entries.length || store.startDate || Object.keys(store.done).length || (store.trackedEx || []).length) {
       await pushState({ diary: store }); // на сервере пусто — заливаем локальный дневник
     }
     if (state.meta && typeof state.meta === 'object') {
@@ -841,6 +844,16 @@ function renderCal() {
 
 /* ---------- статистика ---------- */
 let statsEx = null;
+let statsPicker = false;
+let statsTrackQuery = '';
+
+function allExerciseNames() {
+  const names = new Set(Array.isArray(store.trackedEx) ? store.trackedEx : []);
+  store.entries.forEach(e => { if (e.exName) names.add(e.exName); });
+  (PROG() || []).forEach(w => Object.values(w.days || {}).forEach(day =>
+    (day.blocks || []).forEach(b => (b.items || []).forEach(ex => { if (ex.n) names.add(ex.n); }))));
+  return [...names].sort((a, b) => a.localeCompare(b, 'ru'));
+}
 
 function exStats() {
   const byEx = {};
@@ -856,54 +869,114 @@ function exStats() {
 
 function renderStats() {
   const byEx = exStats();
-  const names = Object.keys(byEx).sort((a, b) => byEx[b].length - byEx[a].length);
+  const allNames = allExerciseNames();
+  const tracked = [...new Set(Array.isArray(store.trackedEx) ? store.trackedEx : [])]
+    .filter(Boolean).sort((a, b) => a.localeCompare(b, 'ru'));
+  if (!tracked.includes(statsEx)) statsEx = tracked[0] || null;
 
-  if (!names.length) {
-    $view.innerHTML = `<div class="dayhead px"><h2>СТАТИСТИКА</h2></div>
-      <section class="block px"><div class="empty">пока нет записей с весом —<br>записывай веса на странице тренировки</div></section>`;
-    return;
+  let html = `<div class="dayhead px"><h2>СТАТИСТИКА</h2>
+    <div class="meta"><span>отслеживается: <b>${tracked.length}</b></span></div></div>
+  <div class="toolbar stats-tools"><button class="toolbtn" id="btnTrackPicker">${statsPicker ? '− СКРЫТЬ ПОЛНЫЙ СПИСОК' : '+ ДОБАВИТЬ УПРАЖНЕНИЕ'}</button></div>`;
+
+  if (statsPicker) {
+    html += `<section class="block px" style="padding:12px">
+      <input class="einput tracksearch" id="trackSearch" value="${esc(statsTrackQuery)}" placeholder="НАЙТИ УПРАЖНЕНИЕ" autocomplete="off" aria-label="Поиск упражнения">
+      <div class="expick tracklist">${allNames.map(n => {
+        const selected = tracked.includes(n);
+        return `<button class="exbtn ${selected ? 'active' : ''}" data-track="${esc(n)}" data-search="${esc(n.toLocaleLowerCase('ru'))}" aria-pressed="${selected}">${selected ? '■' : '□'} ${esc(n)}</button>`;
+      }).join('')}</div>
+      <div class="empty" id="trackEmpty" hidden>ничего не найдено</div>
+    </section>`;
   }
 
-  if (!statsEx || !byEx[statsEx]) statsEx = names[0];
-  const list = byEx[statsEx];
-  const ws = list.map(e => e.wNum);
-  const min = Math.min(...ws), max = Math.max(...ws);
-  const lastW = ws[ws.length - 1];
-  const delta = Math.round((lastW - ws[0]) * 10) / 10;
-  const shown = list.slice(-12);
+  if (!tracked.length) {
+    html += `<section class="block px"><div class="empty">пока ничего не отслеживается —<br>нажми «ДОБАВИТЬ УПРАЖНЕНИЕ»<br>и выбери только нужное</div></section>`;
+  } else {
+    html += `<section class="block px" style="padding:10px 12px">
+      <div class="expick">${tracked.map(n =>
+        `<button class="exbtn ${n === statsEx ? 'active' : ''}" data-ex="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+    </section>`;
 
-  const bars = shown.map((e, i) => {
-    const h = 15 + 85 * (max > min ? (e.wNum - min) / (max - min) : 1);
-    const cls = (e.wNum === max ? ' max' : '') + (i === shown.length - 1 ? ' last' : '');
-    return `<div class="stcol" title="${e.date} — ${e.wNum} кг${e.note ? ' · ' + esc(e.note) : ''}">
-      <span class="stval">${e.wNum}</span>
-      <div class="stbar${cls}" style="height:${h}%"></div>
-      <span class="stdate">${e.date.slice(8)}.${e.date.slice(5, 7)}</span>
-    </div>`;
-  }).join('');
+    const list = byEx[statsEx] || [];
+    if (!list.length) {
+      html += `<div class="dayhead px"><h2>${esc(statsEx)}</h2>
+        <div class="meta"><span>упражнение отслеживается</span></div></div>
+      <section class="block px"><div class="empty">записей с весом пока нет —<br>результат появится после записи на странице тренировки</div></section>`;
+    } else {
+      const ws = list.map(e => e.wNum);
+      const min = Math.min(...ws), max = Math.max(...ws);
+      const lastW = ws[ws.length - 1];
+      const delta = ws.length > 1 ? Math.round((lastW - ws[ws.length - 2]) * 10) / 10 : 0;
+      const deltaTxt = ws.length > 1 ? `${delta > 0 ? '+' : ''}${delta} кг` : '—';
+      const shown = list.slice(-12);
+      const bars = shown.map((e, i) => {
+        const h = 15 + 85 * (max > min ? (e.wNum - min) / (max - min) : 1);
+        const cls = (e.wNum === max ? ' max' : '') + (i === shown.length - 1 ? ' last' : '');
+        return `<div class="stcol" title="${e.date} — ${e.wNum} кг${e.note ? ' · ' + esc(e.note) : ''}">
+          <span class="stval">${e.wNum}</span>
+          <div class="stbar${cls}" style="height:${h}%"></div>
+          <span class="stdate">${e.date.slice(8)}.${e.date.slice(5, 7)}</span>
+        </div>`;
+      }).join('');
 
-  $view.innerHTML = `<div class="dayhead px"><h2>СТАТИСТИКА</h2>
-    <div class="meta"><span>упражнений с записями: <b>${names.length}</b></span></div></div>
-  <section class="block px" style="padding:10px 12px">
-    <div class="expick">${names.map(n =>
-      `<button class="exbtn ${n === statsEx ? 'active' : ''}" data-ex="${esc(n)}">${esc(n)}</button>`).join('')}</div>
-  </section>
-  <div class="dayhead px"><h2>${esc(statsEx)}</h2>
-    <div class="meta"><span>записей: <b>${list.length}</b></span><span>рекорд: <b>${max} кг</b></span><span>последний: <b>${lastW} кг</b></span><span>Δ <b class="${delta > 0 ? 'up' : delta < 0 ? 'down' : ''}">${delta > 0 ? '+' : ''}${delta} кг</b></span></div></div>
-  <section class="block px" style="padding:14px 10px 10px">
-    <div class="statchart">${bars}</div>
-    ${list.length > 12 ? `<div class="stnote">последние 12 записей из ${list.length}</div>` : ''}
-  </section>
-  <section class="block px" style="padding:8px 14px 12px">
-    ${list.slice(-5).reverse().map(e => `<div class="dentry">
-      <span class="n">${e.date.slice(8)}.${e.date.slice(5, 7)}.${e.date.slice(0, 4)}</span>
-      <span class="w">${e.wNum} кг</span>
-      <span class="c">${esc(e.note || '')}</span>
-    </div>`).join('')}
-  </section>`;
+      html += `<div class="dayhead px"><h2>${esc(statsEx)}</h2>
+        <div class="meta"><span>записей: <b>${list.length}</b></span><span>рекорд: <b>${max} кг</b></span><span>последний: <b>${lastW} кг</b></span><span>Δ к прошлой записи: <b class="${delta > 0 ? 'up' : delta < 0 ? 'down' : ''}">${deltaTxt}</b></span></div></div>
+      <section class="block px" style="padding:14px 10px 10px">
+        <div class="statchart">${bars}</div>
+        ${list.length > 12 ? `<div class="stnote">последние 12 записей из ${list.length}</div>` : ''}
+      </section>
+      <section class="block px" style="padding:8px 14px 12px">
+        ${list.slice(-5).reverse().map(e => `<div class="dentry">
+          <span class="n">${e.date.slice(8)}.${e.date.slice(5, 7)}.${e.date.slice(0, 4)}</span>
+          <span class="w">${e.wNum} кг</span>
+          <span class="c">${esc(e.note || '')}</span>
+        </div>`).join('')}
+      </section>`;
+    }
+    html += `<div class="toolbar stats-manage"><button class="toolbtn danger" data-untrack="${esc(statsEx)}">× УБРАТЬ ИЗ ОТСЛЕЖИВАНИЯ</button></div>`;
+  }
 
+  $view.innerHTML = html;
+
+  document.getElementById('btnTrackPicker').addEventListener('click', () => {
+    statsPicker = !statsPicker;
+    renderStats();
+  });
   $view.querySelectorAll('[data-ex]').forEach(b =>
-    b.addEventListener('click', () => { statsEx = b.dataset.ex; render(); }));
+    b.addEventListener('click', () => { statsEx = b.dataset.ex; renderStats(); }));
+
+  const applyTrackFilter = () => {
+    const q = statsTrackQuery.trim().toLocaleLowerCase('ru');
+    let visible = 0;
+    $view.querySelectorAll('[data-track]').forEach(b => {
+      const show = b.dataset.search.includes(q);
+      b.hidden = !show;
+      if (show) visible++;
+    });
+    const empty = document.getElementById('trackEmpty');
+    if (empty) empty.hidden = visible !== 0;
+  };
+  const search = document.getElementById('trackSearch');
+  if (search) search.addEventListener('input', () => { statsTrackQuery = search.value; applyTrackFilter(); });
+  applyTrackFilter();
+
+  $view.querySelectorAll('[data-track]').forEach(b =>
+    b.addEventListener('click', () => {
+      const selected = new Set(Array.isArray(store.trackedEx) ? store.trackedEx : []);
+      if (selected.has(b.dataset.track)) selected.delete(b.dataset.track);
+      else selected.add(b.dataset.track);
+      store.trackedEx = [...selected];
+      if (!selected.has(statsEx)) statsEx = null;
+      saveStore();
+      renderStats();
+    }));
+  $view.querySelectorAll('[data-untrack]').forEach(b =>
+    b.addEventListener('click', () => {
+      store.trackedEx = tracked.filter(n => n !== b.dataset.untrack);
+      statsEx = null;
+      saveStore();
+      renderStats();
+    }));
 }
 
 function exportJSON() {  const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
@@ -923,7 +996,7 @@ document.getElementById('importFile').addEventListener('change', e => {
     try {
       const data = JSON.parse(r.result);
       if (!Array.isArray(data.entries)) throw new Error('bad');
-      store = { entries: data.entries, meas: data.meas || {}, done: data.done || {}, startDate: data.startDate || null, rec: data.rec || store.rec, recFrom: data.recFrom || store.recFrom, progress: data.progress || store.progress || null };
+      store = { entries: data.entries, meas: data.meas || {}, done: data.done || {}, startDate: data.startDate || null, rec: data.rec || store.rec, recFrom: data.recFrom || store.recFrom, progress: data.progress || store.progress || null, trackedEx: Array.isArray(data.trackedEx) ? data.trackedEx : (store.trackedEx || []) };
       saveStore(); toast('ИМПОРТИРОВАНО ▲'); render();
     } catch (err) { toast('ОШИБКА ФАЙЛА'); }
   };
