@@ -184,6 +184,8 @@ nav.days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-bottom:
   box-shadow:3px 3px 0 var(--shadow);text-transform:uppercase;
 }
 .navbtn small{display:block;font-family:var(--px-body);font-size:16px;text-transform:none;margin-top:5px;color:inherit;opacity:.75;overflow-wrap:anywhere;word-break:break-word}
+.navbtn .daykind{display:flex;align-items:center;justify-content:center;height:18px;margin-top:5px;opacity:.75}
+.daykind svg{width:17px;height:17px;display:block}
 .navbtn:hover{color:var(--text-bright);border-color:var(--text-dim)}
 .navbtn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}
 .navbtn.active{color:var(--accent);border-color:var(--accent);text-shadow:0 0 6px rgba(125,216,125,.4)}
@@ -423,6 +425,6 @@ body[data-theme="light"] input[type=date]{color-scheme:light}
 <input type="file" id="importFile" accept="application/json" hidden>
 <input type="file" id="progFile" accept=".txt,.md,.docx" hidden>
 
-<script type="module" src="./src/main.js?v=20261202e"></script>
+<script type="module" src="./src/main.js?v=20261202f"></script>
 </body>
 </html>

@@ -356,8 +356,11 @@ function renderNav() {
     const badge = st ? `<small class="stmark">${st.status === 'done' ? '✓' : '✗'}</small>` : '';
     const label = isRest ? 'ОТД' : 'Д' + qKey.slice(1);
     const kind = day ? (isRest ? 'отдых' : 'тренировка') : '';
-    return `<button class="navbtn ${curView === 'day' && curQ === i ? 'active' : ''} ${cursor.week === curWeek && cursor.q === i ? 'today-mark' : ''}" data-q="${i}" title="${label}: ${kind}">
-      ${label}<small>${kind}</small>${badge}
+    const kindIcon = isRest
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><path d="M20 15.2A8.5 8.5 0 0 1 8.8 4 8.5 8.5 0 1 0 20 15.2Z"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>';
+    return `<button class="navbtn ${curView === 'day' && curQ === i ? 'active' : ''} ${cursor.week === curWeek && cursor.q === i ? 'today-mark' : ''}" data-q="${i}" title="${label}: ${kind}" aria-label="${label}: ${kind}">
+      ${label}<span class="daykind" aria-hidden="true">${kindIcon}</span>${badge}
     </button>`;
   }).join('');
   $dayNav.innerHTML = dayButtons +
