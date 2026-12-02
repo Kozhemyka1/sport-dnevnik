@@ -54,10 +54,19 @@ body[data-theme="light"]{
   --accent:#1d7a2f; --accent-dim:#bfe3c6; --warn:#9a6b1d; --danger:#b03030; --shadow:#d5d5c9;
 }
 body[data-theme="lemon"]{
-  --bg:#f1f500; --panel:#f8f9dc; --line:#24251e; --line-dim:#a3a66d;
-  --text:#34352d; --text-dim:#555747; --text-bright:#10110d;
-  --accent:#171812; --accent-dim:#b8bd45; --warn:#754400; --danger:#9c2222; --shadow:#303128;
+  --bg:#f1f500; --panel:rgba(88,90,84,.38); --line:#24251e; --line-dim:#565949;
+  --text:#171812; --text-dim:#34362e; --text-bright:#080906;
+  --accent:#10110d; --accent-dim:#5c6034; --warn:#5f3900; --danger:#7e1c1c; --shadow:#303128;
 }
+body[data-theme="lemon"] .px{border-radius:12px}
+body[data-theme="lemon"] .navbtn,
+body[data-theme="lemon"] .qbtn,
+body[data-theme="lemon"] .logbtn,
+body[data-theme="lemon"] .toolbtn,
+body[data-theme="lemon"] .exbtn,
+body[data-theme="lemon"] .themesw,
+body[data-theme="lemon"] .logrow input,
+body[data-theme="lemon"] .einput{border-radius:7px}
 /* альтернативный шрифт: моноширинный вместо пиксельного */
 body[data-font="mono"]{
   --px-head:'JetBrains Mono', monospace;
@@ -352,6 +361,6 @@ body[data-theme="lemon"] input[type=date]{color-scheme:light}
 <input type="file" id="importFile" accept="application/json" hidden>
 <input type="file" id="progFile" accept=".txt,.md,.docx" hidden>
 
-<script type="module" src="./src/main.js?v=20261202"></script>
+<script type="module" src="./src/main.js?v=20261202b"></script>
 </body>
 </html>

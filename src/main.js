@@ -274,7 +274,10 @@ function currentPosition() {
     if (!next) break;
     pos = next;
     const pk = QUEUE[pos.q];
-    if (pk !== 'rest' && !dayStatus(pos.week, pk)) break; // невыполненная тренировка — стоп
+    const wk = P[pos.week - 1];
+    const dd = wk && (wk.days[pk] || wk.days.rest);
+    const isRest = pk === 'rest' || !dd || dd.rest;
+    if (!isRest && !dayStatus(pos.week, pk)) break; // невыполненная тренировка — стоп
   }
   if (!P[pos.week - 1]) return { week: P.length || 1, q: 0 };
   return pos;
