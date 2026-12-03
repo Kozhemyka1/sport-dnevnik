@@ -178,6 +178,8 @@ header.top{
 
 nav.weeks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px}
 nav.days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-bottom:18px}
+nav.sections{margin-bottom:8px}
+nav.sections .editbtn{grid-column:span 2}
 .navbtn{
   font-family:var(--px-head);font-size:9px;padding:11px 4px;min-width:0;overflow:hidden;
   color:var(--text-dim);background:var(--panel);border:2px solid var(--line);
@@ -417,6 +419,7 @@ body[data-theme="light"] input[type=date]{color-scheme:light}
     <div class="date-now" id="dateNow"></div>
   </header>
 
+  <nav class="days sections" id="sectionNav" aria-label="Разделы и редактирование"></nav>
   <nav class="weeks" id="weekNav" aria-label="Недели"></nav>
   <nav class="days" id="dayNav" aria-label="Дни"></nav>
 
@@ -430,6 +433,6 @@ body[data-theme="light"] input[type=date]{color-scheme:light}
 <input type="file" id="importFile" accept="application/json" hidden>
 <input type="file" id="progFile" accept=".txt,.md,.docx" hidden>
 
-<script type="module" src="./src/main.js?v=20261202g"></script>
+<script type="module" src="./src/main.js?v=20261203a"></script>
 </body>
 </html>

@@ -336,11 +336,24 @@ function renderDate() {
 function renderNav() {
   const P = PROG() || [];
   const cursor = currentPosition();
+  const $sectionNav = document.getElementById('sectionNav');
+
+  // разделы и карандаш: один ряд из семи колонок над неделями
+  $sectionNav.innerHTML =
+    `<button class="navbtn ${curView === 'diary' ? 'active' : ''}" data-day="diary" title="Дневник" aria-label="Дневник"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" style="display:block;margin:2px auto"><rect x="3" y="2" width="10" height="12"/><path d="M5 2v12"/><path d="M7 5h3M7 8h3M7 11h3"/></svg></button>` +
+    `<button class="navbtn ${curView === 'stats' ? 'active' : ''}" data-day="stats" title="Статистика" aria-label="Статистика"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" style="display:block;margin:2px auto"><path d="M2 2v12h12"/><path d="M5 12V9M8 12V6M11 12V3" stroke-width="2"/></svg></button>` +
+    `<button class="navbtn ${curView === 'cal' ? 'active' : ''}" data-day="cal" title="Календарь" aria-label="Календарь"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" style="display:block;margin:2px auto"><rect x="2" y="3" width="12" height="11"/><path d="M2 6h12M5 1v3M11 1v3"/><path d="M5 9h1M8 9h1M11 9h1M5 12h1M8 12h1" stroke-width="1.6"/></svg></button>` +
+    `<button class="navbtn ${curView === 'info' ? 'active' : ''}" data-day="info" title="Инфо и настройки" aria-label="Инфо и настройки"><span style="font-family:var(--px-head);font-size:15px;display:block;line-height:24px" aria-hidden="true">?</span></button>` +
+    `<button class="navbtn ${curView === 'import' ? 'active' : ''}" data-day="import" title="Импорт программы" aria-label="Импорт программы"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" style="display:block;margin:2px auto"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M2 10v4h12v-4"/></svg></button>` +
+    `<button class="navbtn editbtn ${editMode ? 'active' : ''}" data-edit="1" title="Режим правки программы" aria-label="Режим правки программы">✎</button>`;
+  $sectionNav.querySelectorAll('[data-day]').forEach(b =>
+    b.addEventListener('click', () => { curView = b.dataset.day; render(); }));
+  $sectionNav.querySelector('[data-edit]').addEventListener('click', () => { editMode = !editMode; render(); });
+
   $weekNav.innerHTML = P.map(w =>
     `<button class="navbtn ${w.n === curWeek ? 'active' : ''} ${w.n === cursor.week ? 'today-mark' : ''}" data-week="${w.n}">
       НЕД ${w.n}<small>${esc(w.theme)}</small>
-    </button>`).join('') +
-    `<button class="navbtn editbtn ${editMode ? 'active' : ''}" data-edit="1" title="Режим правки программы">✎</button>`;
+    </button>`).join('');
   $weekNav.querySelectorAll('[data-week]').forEach(b =>
     b.addEventListener('click', () => {
       curWeek = +b.dataset.week;
@@ -348,7 +361,6 @@ function renderNav() {
       if (cursor.week === curWeek) curQ = cursor.q;
       render();
     }));
-  $weekNav.querySelector('[data-edit]').addEventListener('click', () => { editMode = !editMode; render(); });
 
   // все дни недели доступны напрямую, одним нажатием
   const wk = P[curWeek - 1];
@@ -366,14 +378,7 @@ function renderNav() {
       ${label}<span class="daykind" aria-hidden="true">${kindIcon}</span>${badge}
     </button>`;
   }).join('');
-  $dayNav.innerHTML = dayButtons +
-    `<button class="navbtn ${curView === 'diary' ? 'active' : ''}" data-day="diary" title="Дневник" aria-label="Дневник"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" style="display:block;margin:2px auto"><rect x="3" y="2" width="10" height="12"/><path d="M5 2v12"/><path d="M7 5h3M7 8h3M7 11h3"/></svg></button>` +
-    `<button class="navbtn ${curView === 'stats' ? 'active' : ''}" data-day="stats" title="Статистика" aria-label="Статистика"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" style="display:block;margin:2px auto"><path d="M2 2v12h12"/><path d="M5 12V9M8 12V6M11 12V3" stroke-width="2"/></svg></button>` +
-    `<button class="navbtn ${curView === 'cal' ? 'active' : ''}" data-day="cal" title="Календарь" aria-label="Календарь"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" style="display:block;margin:2px auto"><rect x="2" y="3" width="12" height="11"/><path d="M2 6h12M5 1v3M11 1v3"/><path d="M5 9h1M8 9h1M11 9h1M5 12h1M8 12h1" stroke-width="1.6"/></svg></button>` +
-    `<button class="navbtn ${curView === 'info' ? 'active' : ''}" data-day="info" title="Инфо и настройки" aria-label="Инфо и настройки"><span style="font-family:var(--px-head);font-size:15px;display:block;line-height:24px" aria-hidden="true">?</span></button>` +
-    `<button class="navbtn ${curView === 'import' ? 'active' : ''}" data-day="import" title="Импорт программы" aria-label="Импорт программы"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" style="display:block;margin:2px auto"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M2 10v4h12v-4"/></svg></button>`;
-  $dayNav.querySelectorAll('[data-day]').forEach(b =>
-    b.addEventListener('click', () => { curView = b.dataset.day; render(); }));
+  $dayNav.innerHTML = dayButtons;
   $dayNav.querySelectorAll('[data-q]').forEach(b =>
     b.addEventListener('click', () => {
       curQ = +b.dataset.q;
@@ -1336,6 +1341,7 @@ function render() {
 /* ---------- экран входа ---------- */
 function renderGate() {
   document.querySelector('.top').style.display = 'none'; // шапку на воротах прячем
+  document.getElementById('sectionNav').innerHTML = '';
   $weekNav.innerHTML = '';
   $dayNav.innerHTML = '';
   $view.innerHTML = `<section class="block px gate">
