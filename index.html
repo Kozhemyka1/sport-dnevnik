@@ -301,6 +301,88 @@ details.px ul{padding:2px 18px 12px 30px}
 details.px li{padding:2px 0;color:var(--text);font-size:20px}
 details.px li::marker{content:"■ ";color:var(--line);font-size:12px}
 
+/* режим активной тренировки */
+body.active-open{overflow:hidden}
+.active-back{
+  position:fixed;inset:0;z-index:70;overflow-y:auto;background:var(--bg);
+  padding:
+    calc(12px + env(safe-area-inset-top, 0px))
+    calc(12px + env(safe-area-inset-right, 0px))
+    calc(20px + env(safe-area-inset-bottom, 0px))
+    calc(12px + env(safe-area-inset-left, 0px));
+}
+body.has-custom-bg .active-back{background:transparent}
+.active-shell{max-width:640px;margin:0 auto;display:grid;gap:12px}
+.active-top{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;
+  border:2px solid var(--line);border-radius:12px;background:var(--panel);
+  background:color-mix(in srgb,var(--panel) calc(var(--panel-opacity,1) * 100%),transparent);
+}
+.active-top-title{font-family:var(--px-head);font-size:11px;color:var(--accent);line-height:1.6}
+.active-close{
+  width:44px;height:44px;flex:0 0 auto;font-family:var(--px-head);font-size:12px;
+  color:var(--text-bright);background:var(--field-bg);border:2px solid var(--line);
+}
+.active-close:hover{color:var(--accent);border-color:var(--accent)}
+.active-close:active{transform:translate(1px,1px)}
+.active-panel{
+  border:2px solid var(--line);border-radius:12px;box-shadow:4px 4px 0 var(--shadow);
+  background:var(--panel);
+  background:color-mix(in srgb,var(--panel) calc(var(--panel-opacity,1) * 100%),transparent);
+  padding:16px;
+}
+.active-progress{display:flex;gap:5px;height:6px}
+.active-progress span{flex:1;background:var(--line-dim)}
+.active-progress span.done{background:var(--accent-dim)}
+.active-progress span.current{background:var(--accent)}
+.active-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--text-dim);font-size:17px}
+.active-meta b{color:var(--accent);font-weight:600}
+.active-block-title{margin-top:14px;color:var(--accent);font-size:16px;font-weight:600}
+.active-name{
+  margin-top:8px;font-family:var(--px-head);font-size:26px;line-height:1.45;
+  color:var(--text-bright);overflow-wrap:anywhere;
+}
+.active-scheme{margin-top:10px;color:var(--text);font-size:22px;line-height:1.5}
+.active-description{min-height:44px;margin-top:14px}
+.active-session-status{min-height:22px;margin-top:12px;color:var(--accent);font-size:16px}
+.active-last{border-top:1px dashed var(--line-dim);padding-top:12px;color:var(--text-dim);font-size:18px;line-height:1.5}
+.active-last b{color:var(--accent);font-weight:600}
+.active-form{display:grid;gap:12px}
+.active-field{display:grid;gap:6px;color:var(--text-dim);font-size:16px}
+.active-input{
+  width:100%;min-height:50px;padding:10px 12px;color:var(--text-bright);
+  background:var(--field-bg);border:2px solid var(--line);border-radius:8px;
+  font-family:var(--px-body);font-size:20px;
+}
+.active-input:focus{border-color:var(--accent);outline:none}
+#activeWeight{min-height:58px;font-size:30px;font-weight:600}
+.active-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.active-quick button{
+  min-width:0;min-height:46px;padding:8px 4px;font-family:var(--px-body);font-size:20px;font-weight:600;
+  color:var(--text-bright);background:var(--field-bg);border:2px solid var(--line);border-radius:8px;
+}
+.active-quick button:hover{color:var(--accent);border-color:var(--accent)}
+.active-quick button:active{transform:translate(1px,1px)}
+.active-primary{
+  width:100%;min-height:56px;padding:12px;font-family:var(--px-head);font-size:10px;line-height:1.6;
+  color:var(--cal-done);background:var(--accent);border:2px solid var(--accent);border-radius:8px;
+}
+.active-primary:hover{filter:brightness(1.08)}
+.active-primary:active{transform:translate(1px,1px)}
+.active-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.active-nav .toolbtn{min-height:46px}
+.toolbtn:disabled{opacity:.45;cursor:default}
+.active-summary{text-align:center;padding:30px 16px}
+.active-summary h2{font-size:18px;line-height:1.6;color:var(--accent)}
+.active-summary p{margin:14px 0;color:var(--text);font-size:22px;line-height:1.5}
+.active-summary .active-primary{margin-top:12px}
+@media (max-width:600px){
+  .active-back{padding-left:calc(10px + env(safe-area-inset-left, 0px));padding-right:calc(10px + env(safe-area-inset-right, 0px))}
+  .active-panel{padding:14px}
+  .active-name{font-size:20px}
+  .active-scheme{font-size:20px}
+}
+
 /* модалка */
 .modal-back{
   position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:90;
@@ -466,12 +548,13 @@ input[type=date]{color-scheme:var(--color-scheme)}
   <footer>ноябрь–декабрь 2026 · данные хранятся локально и синхронизируются с сервером</footer>
 </div>
 
+<div id="activeRoot"></div>
 <div id="modalRoot"></div>
 <div class="toast" id="toast"></div>
 <input type="file" id="importFile" accept="application/json" hidden>
 <input type="file" id="progFile" accept=".txt,.md,.docx" hidden>
 <input type="file" id="bgFile" accept="image/jpeg,image/png,image/webp" hidden>
 
-<script type="module" src="./src/main.js?v=20261205e"></script>
+<script type="module" src="./src/main.js?v=20261205f"></script>
 </body>
 </html>

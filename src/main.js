@@ -356,6 +356,7 @@ const $view = document.getElementById('view');
 const $weekNav = document.getElementById('weekNav');
 const $dayNav = document.getElementById('dayNav');
 const $modalRoot = document.getElementById('modalRoot');
+const $activeRoot = document.getElementById('activeRoot');
 const $toast = document.getElementById('toast');
 
 function toast(msg) {
@@ -440,12 +441,48 @@ function renderNav() {
 }
 
 /* ---------- последний лог по упражнению ---------- */
-function lastLog(name) {
+function lastLog(name, exceptId = null) {
   for (let i = store.entries.length - 1; i >= 0; i--) {
-    if (store.entries[i].exName === name) return store.entries[i];
+    const entry = store.entries[i];
+    if (entry.exName === name && (exceptId === null || String(entry.id) !== String(exceptId))) return entry;
   }
   return null;
 }
+
+// Общая запись для обычного дневника и активного режима.
+// entryId позволяет исправить запись текущей сессии без создания дубля.
+function recordExercise({ week, progKey, name, weight = '', note = '', entryId = null }) {
+  const cleanWeight = String(weight).trim().replace(',', '.');
+  const cleanNote = String(note).trim();
+  let entry = entryId === null ? null : store.entries.find(e => String(e.id) === String(entryId));
+  if (!cleanWeight && !cleanNote && !entry) return null;
+
+  const today = iso(new Date());
+  if (entry) {
+    entry.date = today;
+    entry.weight = cleanWeight;
+    entry.note = cleanNote;
+    entry.ts = new Date().toTimeString().slice(0, 5);
+  } else {
+    entry = {
+      id: Date.now(), date: today, exName: name,
+      week, day: progKey, weight: cleanWeight, note: cleanNote,
+      ts: new Date().toTimeString().slice(0, 5),
+    };
+    store.entries.push(entry);
+  }
+
+  const autoDone = !!cleanWeight && !dayStatus(week, progKey);
+  if (autoDone) {
+    store.done[week + ':' + progKey] = { status: 'done', date: today };
+    store.progress = deriveProgress();
+  }
+  saveStore();
+  return { entry, autoDone };
+}
+
+// Сессия живёт в памяти вкладки: после закрытия можно продолжить с того же места.
+let activeSession = null;
 
 /* ---------- курсор выполнения ---------- */
 function dayStatus(week, progKey) { return store.done[week + ':' + progKey] || null; }
@@ -558,6 +595,13 @@ function renderDay() {
         <button class="toolbtn" data-done="">ОТМЕНИТЬ</button></div>`;
     }
   }
+  if (!d.rest && progKey !== 'rest' && (d.blocks || []).some(b => (b.items || []).length)) {
+    const resume = activeSession && activeSession.week === curWeek && activeSession.progKey === progKey;
+    html += `<div class="donebar px">
+      <button class="toolbtn" id="btnActiveStart">▶ ${resume ? 'ПРОДОЛЖИТЬ' : 'РЕЖИМ ТРЕНИРОВКИ'}</button>
+      <span class="donestatus wait">одно упражнение на экране</span>
+    </div>`;
+  }
   if (!cursorInfo() && P.length) {
     html += `<div class="donebar px"><span class="donestatus done">ЦИКЛ ЗАВЕРШЁН ■ все тренировки выполнены</span></div>`;
   }
@@ -629,24 +673,239 @@ function renderDay() {
   $view.querySelectorAll('[data-log]').forEach(btn =>
     btn.addEventListener('click', () => {
       const row = btn.closest('.ex');
-      const w = row.querySelector('[data-weight]').value.trim().replace(',', '.');
-      const note = row.querySelector('[data-note]').value.trim();
-      if (!w && !note) { toast('ПУСТО — ВВЕДИ ВЕС ИЛИ ЗАМЕТКУ'); return; }
-      const today = iso(new Date());
-      store.entries.push({
-        id: Date.now(), date: today, exName: btn.dataset.name,
-        week: curWeek, day: progKey, weight: w, note, ts: new Date().toTimeString().slice(0, 5),
+      const result = recordExercise({
+        week: curWeek, progKey, name: btn.dataset.name,
+        weight: row.querySelector('[data-weight]').value,
+        note: row.querySelector('[data-note]').value,
       });
-      const autoDone = !!w && !dayStatus(curWeek, progKey);
-      if (autoDone) {
-        store.done[curWeek + ':' + progKey] = { status: 'done', date: today };
-        store.progress = deriveProgress();
-      }
-      saveStore();
-      toast(autoDone ? 'ЗАПИСАНО ■ ТРЕНИРОВКА ВЫПОЛНЕНА' : 'ЗАПИСАНО ■');
+      if (!result) { toast('ПУСТО — ВВЕДИ ВЕС ИЛИ ЗАМЕТКУ'); return; }
+      toast(result.autoDone ? 'ЗАПИСАНО ■ ТРЕНИРОВКА ВЫПОЛНЕНА' : 'ЗАПИСАНО ■');
       render();
     }));
 }
+
+/* ---------- активная тренировка ---------- */
+function activeExercises() {
+  if (!activeSession) return [];
+  const wk = (PROG() || [])[activeSession.week - 1];
+  const d = wk && (wk.days[activeSession.progKey] || wk.days.rest);
+  if (!d || d.rest) return [];
+  return (d.blocks || []).flatMap((b, bi) => (b.items || []).map((ex, ei) => ({
+    ...ex, blockTitle: b.t || '', bi, ei,
+  })));
+}
+
+function openActiveWorkout(week, progKey) {
+  if (!activeSession || activeSession.week !== week || activeSession.progKey !== progKey) {
+    activeSession = {
+      week, progKey, index: 0,
+      drafts: {}, entryIds: {}, completed: new Set(), finished: false,
+    };
+  }
+  document.body.classList.add('active-open');
+  document.querySelector('.wrap').inert = true;
+  document.querySelector('.wrap').setAttribute('aria-hidden', 'true');
+  renderActiveWorkout();
+}
+
+function captureActiveDraft() {
+  if (!activeSession || activeSession.finished || !$activeRoot.firstElementChild) return;
+  const weight = document.getElementById('activeWeight');
+  const note = document.getElementById('activeNote');
+  if (!weight && !note) return;
+  activeSession.drafts[activeSession.index] = {
+    weight: weight ? weight.value : '',
+    note: note ? note.value : '',
+  };
+}
+
+function closeActiveWorkout() {
+  captureActiveDraft();
+  $activeRoot.innerHTML = '';
+  document.body.classList.remove('active-open');
+  const wrap = document.querySelector('.wrap');
+  wrap.inert = false;
+  wrap.removeAttribute('aria-hidden');
+  const start = document.getElementById('btnActiveStart');
+  if (start) start.focus({ preventScroll: true });
+}
+
+function finishActiveWorkout() {
+  if (!activeSession) return;
+  const { week, progKey } = activeSession;
+  const st = dayStatus(week, progKey);
+  if (!st || st.status !== 'done') {
+    store.done[week + ':' + progKey] = { status: 'done', date: iso(new Date()) };
+    store.progress = deriveProgress();
+    saveStore();
+  }
+  activeSession = null;
+  render();
+  closeActiveWorkout();
+  toast('ТРЕНИРОВКА ЗАВЕРШЕНА ■');
+}
+
+function saveActiveCurrent() {
+  if (!activeSession) return;
+  captureActiveDraft();
+  const items = activeExercises();
+  const ex = items[activeSession.index];
+  if (!ex) return;
+
+  const index = activeSession.index;
+  const draft = activeSession.drafts[index] || { weight: '', note: '' };
+  const oldId = activeSession.entryIds[index] ?? null;
+  const hasValues = !!(draft.weight.trim() || draft.note.trim());
+  let result = null;
+
+  if (hasValues) {
+    result = recordExercise({
+      week: activeSession.week, progKey: activeSession.progKey, name: ex.n,
+      weight: draft.weight, note: draft.note, entryId: oldId,
+    });
+    if (result) activeSession.entryIds[index] = result.entry.id;
+  }
+  activeSession.completed.add(index);
+
+  if (result) {
+    render(); // обновляем дневник и отметку дня под полноэкранным режимом
+    toast(result.autoDone ? 'ЗАПИСАНО ■ ТРЕНИРОВКА ВЫПОЛНЕНА' : 'ЗАПИСАНО ■');
+  } else {
+    toast(oldId !== null ? 'ЗАПИСЬ СОХРАНЕНА ■' : 'ОТМЕЧЕНО БЕЗ ЗАПИСИ ■');
+  }
+
+  if (index === items.length - 1) activeSession.finished = true;
+  else activeSession.index += 1;
+  renderActiveWorkout();
+}
+
+function renderActiveWorkout() {
+  if (!activeSession) return;
+  const items = activeExercises();
+  if (!items.length) {
+    closeActiveWorkout();
+    toast('В ЭТОМ ДНЕ НЕТ УПРАЖНЕНИЙ');
+    return;
+  }
+  activeSession.index = Math.max(0, Math.min(activeSession.index, items.length - 1));
+
+  const previousFocus = $activeRoot.contains(document.activeElement) ? document.activeElement.id : '';
+  const { week, progKey } = activeSession;
+  const wk = PROG()[week - 1];
+  const d = wk.days[progKey] || wk.days.rest;
+  const progress = `<div class="active-progress" aria-label="Прогресс: упражнение ${activeSession.index + 1} из ${items.length}">${items.map((_, i) =>
+    `<span class="${activeSession.completed.has(i) ? 'done' : ''} ${!activeSession.finished && i === activeSession.index ? 'current' : ''}"></span>`).join('')}</div>`;
+  const top = `<div class="active-top">
+    <div class="active-top-title">${esc(d.title)} · НЕДЕЛЯ ${week}</div>
+    <button class="active-close" id="activeClose" aria-label="Закрыть режим тренировки">X</button>
+  </div>`;
+
+  if (activeSession.finished) {
+    const savedCount = Object.values(activeSession.entryIds).filter(id =>
+      store.entries.some(e => String(e.id) === String(id))).length;
+    $activeRoot.innerHTML = `<div class="active-back" role="dialog" aria-modal="true" aria-label="Итог тренировки">
+      <div class="active-shell">${top}
+        <section class="active-panel active-summary">
+          ${progress}
+          <h2>ИТОГ ТРЕНИРОВКИ</h2>
+          <p>Отмечено упражнений: <b>${activeSession.completed.size} / ${items.length}</b><br>
+          Записей в дневнике: <b>${savedCount}</b></p>
+          <button class="active-primary" id="activeFinish">ЗАВЕРШИТЬ ТРЕНИРОВКУ</button>
+          <div class="active-nav">
+            <button class="toolbtn" id="activeBackToList">К УПРАЖНЕНИЯМ</button>
+            <button class="toolbtn" id="activeCloseSummary">ЗАКРЫТЬ</button>
+          </div>
+        </section>
+      </div>
+    </div>`;
+    document.getElementById('activeClose').addEventListener('click', closeActiveWorkout);
+    document.getElementById('activeCloseSummary').addEventListener('click', closeActiveWorkout);
+    document.getElementById('activeFinish').addEventListener('click', finishActiveWorkout);
+    document.getElementById('activeBackToList').addEventListener('click', () => {
+      activeSession.finished = false;
+      activeSession.index = items.findIndex((_, i) => !activeSession.completed.has(i));
+      if (activeSession.index < 0) activeSession.index = 0;
+      renderActiveWorkout();
+    });
+  } else {
+    const index = activeSession.index;
+    const ex = items[index];
+    const entryId = activeSession.entryIds[index] ?? null;
+    const previous = lastLog(ex.n, entryId);
+    const draft = activeSession.drafts[index] || {
+      weight: previous && previous.weight ? String(previous.weight) : '', note: '',
+    };
+    activeSession.drafts[index] = draft;
+    const previousText = previous
+      ? `<b>${esc(previous.weight || '—')}${previous.weight ? ' кг' : ''}</b>${previous.note ? ' · ' + esc(previous.note) : ''} · ${previous.date.slice(8)}.${previous.date.slice(5, 7)}`
+      : '—';
+    const doneHere = activeSession.completed.has(index);
+
+    $activeRoot.innerHTML = `<div class="active-back" role="dialog" aria-modal="true" aria-labelledby="activeExName">
+      <div class="active-shell">${top}
+        <section class="active-panel">
+          ${progress}
+          <div class="active-meta"><span>УПРАЖНЕНИЕ <b>${index + 1} / ${items.length}</b></span><span>${esc(ex.blockTitle)}</span></div>
+          <h2 class="active-name" id="activeExName">${esc(ex.n)}</h2>
+          <div class="active-scheme">${esc(ex.s)}</div>
+          <button class="toolbtn active-description" id="activeDescr">? ОПИСАНИЕ ТЕХНИКИ</button>
+          <div class="active-session-status">${doneHere ? '✓ ОТМЕЧЕНО В ЭТОЙ ТРЕНИРОВКЕ' : ''}</div>
+        </section>
+        <section class="active-panel active-form">
+          <div class="active-last">Прошлый результат: ${previousText}</div>
+          ${ex.w ? `<label class="active-field" for="activeWeight">ВЕС, КГ
+            <input class="active-input" id="activeWeight" inputmode="decimal" autocomplete="off" placeholder="—" value="${esc(draft.weight)}">
+          </label>
+          <div class="active-quick" aria-label="Быстро изменить вес">
+            ${[-2, -1, 1, 2].map(delta => `<button data-active-delta="${delta}" aria-label="${delta > 0 ? 'Прибавить' : 'Убавить'} ${Math.abs(delta)} кг">${delta > 0 ? '+' : '−'}${Math.abs(delta)} кг</button>`).join('')}
+          </div>` : ''}
+          <label class="active-field" for="activeNote">ЗАМЕТКА
+            <input class="active-input" id="activeNote" autocomplete="off" placeholder="самочувствие, повторы, комментарий" value="${esc(draft.note)}">
+          </label>
+          <button class="active-primary" id="activeSave">${index === items.length - 1 ? 'СОХРАНИТЬ И ПОКАЗАТЬ ИТОГ' : 'СОХРАНИТЬ И ДАЛЬШЕ'}</button>
+          <div class="active-nav">
+            <button class="toolbtn" id="activeBack" ${index === 0 ? 'disabled' : ''}>← НАЗАД</button>
+            <button class="toolbtn" id="activeNext">${index === items.length - 1 ? 'К ИТОГУ →' : 'ДАЛЬШЕ / ПРОПУСК →'}</button>
+          </div>
+        </section>
+      </div>
+    </div>`;
+
+    document.getElementById('activeClose').addEventListener('click', closeActiveWorkout);
+    document.getElementById('activeDescr').addEventListener('click', () => openModal(ex.n));
+    document.getElementById('activeSave').addEventListener('click', saveActiveCurrent);
+    document.getElementById('activeBack').addEventListener('click', () => {
+      if (activeSession.index === 0) return;
+      captureActiveDraft();
+      activeSession.index -= 1;
+      renderActiveWorkout();
+    });
+    document.getElementById('activeNext').addEventListener('click', () => {
+      captureActiveDraft();
+      if (activeSession.index === items.length - 1) activeSession.finished = true;
+      else activeSession.index += 1;
+      renderActiveWorkout();
+    });
+    $activeRoot.querySelectorAll('[data-active-delta]').forEach(btn =>
+      btn.addEventListener('click', () => {
+        const input = document.getElementById('activeWeight');
+        const current = parseFloat(String(input.value).replace(',', '.')) || 0;
+        const next = Math.max(0, Math.round((current + Number(btn.dataset.activeDelta)) * 10) / 10);
+        input.value = String(next);
+        captureActiveDraft();
+      }));
+  }
+
+  const back = $activeRoot.firstElementChild;
+  if (back) back.scrollTop = 0;
+  const focusTarget = (previousFocus && document.getElementById(previousFocus)) || document.getElementById('activeClose');
+  if (focusTarget) focusTarget.focus({ preventScroll: true });
+}
+
+$view.addEventListener('click', e => {
+  const btn = e.target.closest('#btnActiveStart');
+  if (btn) openActiveWorkout(curWeek, QUEUE[curQ] || 'd1');
+});
 
 /* ---------- редактор программы ---------- */
 function renderDayEdit(P, wk, d) {
@@ -790,9 +1049,31 @@ async function openModal(name) {
   if ($modalRoot.firstElementChild) showModal(name, 'Описание пока не добавлено.');
 }
 function closeModal() {
+  const wasOpen = !!$modalRoot.firstElementChild;
   $modalRoot.innerHTML = '';
+  if (wasOpen && $activeRoot.firstElementChild) {
+    const descr = document.getElementById('activeDescr');
+    if (descr) descr.focus({ preventScroll: true });
+  }
 }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if ($modalRoot.firstElementChild) closeModal();
+    else if ($activeRoot.firstElementChild) closeActiveWorkout();
+    return;
+  }
+  if (e.key !== 'Tab' || !$activeRoot.firstElementChild || $modalRoot.firstElementChild) return;
+  const focusable = [...$activeRoot.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    .filter(el => el.getClientRects().length);
+  if (!focusable.length) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (e.shiftKey && (document.activeElement === first || !$activeRoot.contains(document.activeElement))) {
+    e.preventDefault(); last.focus();
+  } else if (!e.shiftKey && (document.activeElement === last || !$activeRoot.contains(document.activeElement))) {
+    e.preventDefault(); first.focus();
+  }
+});
 
 /* ---------- дневник ---------- */
 function renderDiary() {
