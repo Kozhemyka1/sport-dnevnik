@@ -33,13 +33,15 @@ function saveStore() {
 }
 let store = loadStore();
 
-/* ---------- тема оформления ---------- */
+/* ---------- тема оформления и пользовательский фон ---------- */
 const THEMES = {
-  night:    { name: 'НОЧЬ',    sw: '#151713', bg: '#151713' },
-  graphite: { name: 'ГРАФИТ',  sw: '#292d25', bg: '#292d25' },
-  olive:    { name: 'ОЛИВА',   sw: '#545d38', bg: '#545d38' },
-  mist:     { name: 'ДЫМКА',   sw: '#9da66c', bg: '#9da66c' },
-  lemon:    { name: 'ЛИМОН',   sw: '#e8ec00', bg: '#e8ec00' },
+  night:     { name: 'НОЧЬ',    sw: '#151713', bg: '#151713' },
+  graphite:  { name: 'ГРАФИТ',  sw: '#292d25', bg: '#292d25' },
+  olive:     { name: 'ОЛИВА',   sw: '#545d38', bg: '#545d38' },
+  mist:      { name: 'ДЫМКА',   sw: '#9da66c', bg: '#9da66c' },
+  lemon:     { name: 'ЛИМОН',   sw: '#e8ec00', bg: '#e8ec00' },
+  roseDark:  { name: 'РОЗА',    sw: '#2b2229', bg: '#2b2229' },
+  roseLight: { name: 'ПУДРА',   sw: '#f2e6ec', bg: '#f2e6ec' },
 };
 let curTheme = localStorage.getItem('sportlog.theme') || 'lemon';
 let curFont = localStorage.getItem('sportlog.font') || 'px';
@@ -47,13 +49,53 @@ let curChar = localStorage.getItem('sportlog.char') || 'm'; // персонаж:
 setGenderFn(() => curChar);
 if (!THEMES[curTheme]) curTheme = 'lemon';
 if (!['px', 'cyber'].includes(curFont)) curFont = 'cyber';
+
+const APPEARANCE_KEY = 'sportlog.appearance';
+const BG_DATA_RE = /^data:image\/(?:jpeg|png|webp);base64,/i;
+function normalizeAppearance(value) {
+  const bg = value && typeof value.background === 'string' &&
+    value.background.length <= 1400000 && BG_DATA_RE.test(value.background)
+    ? value.background : null;
+  const rawDim = value && Number(value.dim);
+  const dim = Number.isFinite(rawDim) ? Math.max(0, Math.min(80, Math.round(rawDim))) : 45;
+  return { background: bg, dim };
+}
+function loadAppearance() {
+  try { return normalizeAppearance(JSON.parse(localStorage.getItem(APPEARANCE_KEY) || 'null')); }
+  catch (e) { return { background: null, dim: 45 }; }
+}
+let appearance = loadAppearance();
+function saveAppearanceLocal() { localStorage.setItem(APPEARANCE_KEY, JSON.stringify(appearance)); }
+function applyAppearance() {
+  const hasBg = !!appearance.background;
+  document.body.classList.toggle('has-custom-bg', hasBg);
+  if (hasBg) {
+    document.body.style.setProperty('--custom-bg', `url("${appearance.background}")`);
+    document.body.style.setProperty('--bg-dim', String(appearance.dim / 100));
+  } else {
+    document.body.style.removeProperty('--custom-bg');
+    document.body.style.removeProperty('--bg-dim');
+  }
+}
+let appearanceTimer = null;
+function saveAppearance() {
+  saveAppearanceLocal();
+  if (!remote.token) return;
+  clearTimeout(appearanceTimer);
+  appearanceTimer = setTimeout(async () => {
+    try { await pushState({ appearance }); }
+    catch (e) { remote.online = false; }
+  }, 500);
+}
 function applyTheme() {
   document.body.dataset.theme = curTheme;
   document.body.dataset.font = curFont;
+  document.documentElement.style.colorScheme = curTheme === 'roseLight' ? 'light' : 'dark';
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = THEMES[curTheme].bg;
 }
 applyTheme();
+applyAppearance();
 
 /* ---------- синхронизация с сервером ---------- */
 const remote = {
@@ -183,6 +225,13 @@ async function syncInit() {
       saveMetaLocal();
     } else if (metaOverride) {
       await pushState({ meta: metaOverride }); // на сервере пусто — заливаем локальную мету
+    }
+    if (state.appearance && typeof state.appearance === 'object') {
+      appearance = normalizeAppearance(state.appearance);
+      saveAppearanceLocal();
+      applyAppearance();
+    } else if (appearance.background || appearance.dim !== 45) {
+      await pushState({ appearance }); // переносим локальный фон в аккаунт
     }
     try {
       const me = await api('/api/me');
@@ -1103,6 +1152,55 @@ document.getElementById('progFile').addEventListener('change', e => {
   if (f) importProgramFile(f);
 });
 
+/* ---------- пользовательский фон ---------- */
+async function fileToBackground(file) {
+  if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) throw new Error('Нужен JPG, PNG или WebP');
+  if (file.size > 15 * 1024 * 1024) throw new Error('Исходный файл слишком большой — максимум 15 МБ');
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error('Не удалось прочитать изображение'));
+      img.src = objectUrl;
+    });
+    let scale = Math.min(1, 1920 / Math.max(img.naturalWidth, img.naturalHeight));
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#f2e6ec';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const data = canvas.toDataURL('image/jpeg', 0.8);
+      if (data.length <= 1200000) return data;
+      scale *= 0.75;
+    }
+    throw new Error('Не удалось сжать изображение — попробуй другое');
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+document.getElementById('bgFile').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const status = document.getElementById('bgStatus');
+  try {
+    if (status) status.textContent = '…сжимаю и сохраняю изображение…';
+    appearance = { ...appearance, background: await fileToBackground(file) };
+    applyAppearance();
+    saveAppearance();
+    if (curView === 'info') render();
+    toast('ФОН СОХРАНЁН ■');
+  } catch (err) {
+    if (status) status.textContent = err.message;
+    else toast(err.message);
+  }
+});
+
 /* ---------- инфо ---------- */
 function renderInfo() {
   const M = META();
@@ -1146,6 +1244,20 @@ function renderInfo() {
     <div class="fontpick" style="flex-wrap:wrap">
       <button class="exbtn ${curFont === 'px' ? 'active' : ''}" data-font-pick="px">ПИКСЕЛЬ</button>
       <button class="exbtn ${curFont === 'cyber' ? 'active' : ''}" data-font-pick="cyber" style="font-family:'Exo 2',sans-serif">КИБЕР</button>
+    </div>
+    <div class="bg-controls">
+      <div class="bg-title">СВОЙ ФОН</div>
+      <div class="bg-actions">
+        <button class="toolbtn" id="btnBgUpload">ЗАГРУЗИТЬ</button>
+        <button class="toolbtn" id="btnBgReset" ${appearance.background ? '' : 'disabled'}>СБРОСИТЬ</button>
+      </div>
+      <label class="bg-dim" for="bgDim">затемнение
+        <input id="bgDim" type="range" min="0" max="80" step="5" value="${appearance.dim}" ${appearance.background ? '' : 'disabled'}>
+        <output id="bgDimValue" for="bgDim">${appearance.dim}%</output>
+      </label>
+      <div class="bg-status" id="bgStatus">${appearance.background
+        ? (remote.token ? 'изображение сохранено в аккаунте' : 'изображение сохранено на этом устройстве')
+        : 'JPG, PNG или WebP · до 15 МБ · изображение будет автоматически сжато'}</div>
     </div>
   </section>
 
@@ -1237,6 +1349,19 @@ function renderInfo() {
       localStorage.setItem('sportlog.font', curFont);
       applyTheme(); render();
     }));
+
+  document.getElementById('btnBgUpload').addEventListener('click', () =>
+    document.getElementById('bgFile').click());
+  document.getElementById('btnBgReset').addEventListener('click', () => {
+    appearance = { background: null, dim: 45 };
+    applyAppearance(); saveAppearance(); render();
+    toast('СТАНДАРТНЫЙ ФОН ВОССТАНОВЛЕН');
+  });
+  document.getElementById('bgDim').addEventListener('input', e => {
+    appearance = { ...appearance, dim: +e.target.value };
+    document.getElementById('bgDimValue').value = `${appearance.dim}%`;
+    applyAppearance(); saveAppearance();
+  });
 
   $view.querySelectorAll('[data-meas]').forEach(c =>
     c.addEventListener('change', () => {

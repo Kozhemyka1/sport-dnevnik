@@ -254,6 +254,18 @@ def get_state(req: Request):
         out[r['key']] = json.loads(r['value'])
     return out
 
+def valid_appearance(value):
+    if not isinstance(value, dict):
+        return False
+    bg = value.get('background')
+    if bg is not None:
+        if not isinstance(bg, str) or len(bg) > 1400000:
+            return False
+        if not re.match(r'^data:image/(?:jpeg|png|webp);base64,', bg, re.I):
+            return False
+    dim = value.get('dim', 45)
+    return isinstance(dim, (int, float)) and not isinstance(dim, bool) and 0 <= dim <= 80
+
 @app.put('/api/state')
 async def put_state(req: Request):
     login, err = require(req)
@@ -264,9 +276,11 @@ async def put_state(req: Request):
         return JSONResponse({'error': 'bad_json'}, status_code=400)
     if not isinstance(body, dict):
         return JSONResponse({'error': 'bad_json'}, status_code=400)
+    if 'appearance' in body and not valid_appearance(body['appearance']):
+        return JSONResponse({'error': 'bad_appearance'}, status_code=400)
     now = int(time.time())
     with closing(db()) as c:
-        for key in ('program', 'diary', 'meta'):
+        for key in ('program', 'diary', 'meta', 'appearance'):
             if key in body:
                 c.execute(
                     'INSERT INTO kv(login,key,value,updated_at) VALUES(?,?,?,?) '
