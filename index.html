@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>СПОРТ.ДНЕВНИК — ноябрь 2026</title>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#000000">
@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="СПОРТ">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -131,6 +131,7 @@ body[data-font="cyber"] details.px li{font-size:17px}
 body[data-font="cyber"] .elabel{font-size:14px}
 *{box-sizing:border-box;margin:0;padding:0}
 html{background:var(--bg)}
+html:has(body.has-custom-bg){background:#140c12}
 body{
   font-family:var(--px-body);
   font-size:21px;
@@ -146,6 +147,7 @@ body{
   min-height:100dvh;
 }
 body.has-custom-bg{
+  background-color:#140c12;
   background-image:none;
 }
 body.has-custom-bg::before{
@@ -171,7 +173,17 @@ body::after{
 button{cursor:pointer;font-family:inherit}
 
 .px{border:2px solid var(--line);background:var(--panel);box-shadow:4px 4px 0 var(--shadow)}
-.wrap{position:relative;z-index:1;max-width:860px;margin:0 auto;padding:16px 14px 80px}
+.wrap{
+  position:relative;
+  z-index:1;
+  max-width:860px;
+  margin:0 auto;
+  padding:
+    calc(16px + env(safe-area-inset-top, 0px))
+    calc(14px + env(safe-area-inset-right, 0px))
+    calc(80px + env(safe-area-inset-bottom, 0px))
+    calc(14px + env(safe-area-inset-left, 0px));
+}
 
 h1,h2,h3{font-family:var(--px-head);color:var(--text-bright);font-weight:400}
 h1{font-size:15px;letter-spacing:1px}
