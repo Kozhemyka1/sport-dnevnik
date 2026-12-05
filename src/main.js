@@ -397,10 +397,11 @@ function lastLog(name) {
 
 /* ---------- курсор выполнения ---------- */
 function dayStatus(week, progKey) { return store.done[week + ':' + progKey] || null; }
-function setDayStatus(week, progKey, status) {
+function setDayStatus(week, progKey, status, date = iso(new Date())) {
   const k = week + ':' + progKey;
-  if (status) store.done[k] = { status, date: iso(new Date()) };
+  if (status) store.done[k] = { status, date };
   else delete store.done[k];
+  store.progress = deriveProgress(); // дата могла измениться — пересчитываем точку очереди
   saveStore(); render();
 }
 // первый невыполненный тренировочный день программы — «текущий» по факту
@@ -496,11 +497,12 @@ function renderDay() {
         <button class="toolbtn" data-done="done">■ ВЫПОЛНЕНО</button>
         <button class="toolbtn" data-done="skipped">✗ ПРОПУСТИТЬ</button>
       </div>`;
+    } else if (st.status === 'done') {
+      html += `<div class="donebar px"><span class="donestatus done">■ ВЫПОЛНЕНО</span>
+        <label class="done-date">дата <input type="date" data-done-date value="${st.date}" max="${iso(new Date())}" title="Изменить дату выполнения"></label>
+        <button class="toolbtn" data-done="">ОТМЕНИТЬ</button></div>`;
     } else {
-      const lbl = st.status === 'done'
-        ? `■ ВЫПОЛНЕНО ${st.date.slice(8)}.${st.date.slice(5, 7)}`
-        : '✗ ПРОПУЩЕН';
-      html += `<div class="donebar px"><span class="donestatus ${st.status}">${lbl}</span>
+      html += `<div class="donebar px"><span class="donestatus skipped">✗ ПРОПУЩЕН</span>
         <button class="toolbtn" data-done="">ОТМЕНИТЬ</button></div>`;
     }
   }
@@ -552,29 +554,44 @@ function renderDay() {
   // обработчики: выполнение дня; день остаётся на экране до конца дня,
   // продвижение по календарным дням считает currentPosition()
   $view.querySelectorAll('[data-done]').forEach(b =>
-    b.addEventListener('click', () => {
-      const st = b.dataset.done || null;
-      if (st) {
-        store.progress = { week: curWeek, q: curQ, date: iso(new Date()) };
-        setDayStatus(curWeek, progKey, st); // setDayStatus сохраняет store (включая progress) и рендерит
-      } else {
-        setDayStatus(curWeek, progKey, null);
+    b.addEventListener('click', () => setDayStatus(curWeek, progKey, b.dataset.done || null)));
+
+  $view.querySelectorAll('[data-done-date]').forEach(input =>
+    input.addEventListener('change', () => {
+      const st = dayStatus(curWeek, progKey);
+      const today = iso(new Date());
+      if (!st || st.status !== 'done') return;
+      if (!input.value || input.value > today) {
+        input.value = st.date;
+        toast('ВЫБЕРИ СЕГОДНЯ ИЛИ БОЛЕЕ РАННЮЮ ДАТУ');
+        return;
       }
+      st.date = input.value;
+      store.progress = deriveProgress();
+      saveStore();
+      toast('ДАТА ВЫПОЛНЕНИЯ ИЗМЕНЕНА');
+      render();
     }));
 
-  // обработчики: запись веса
+  // обработчики: запись веса; первая сохранённая запись завершает день
   $view.querySelectorAll('[data-log]').forEach(btn =>
     btn.addEventListener('click', () => {
       const row = btn.closest('.ex');
       const w = row.querySelector('[data-weight]').value.trim().replace(',', '.');
       const note = row.querySelector('[data-note]').value.trim();
       if (!w && !note) { toast('ПУСТО — ВВЕДИ ВЕС ИЛИ ЗАМЕТКУ'); return; }
+      const today = iso(new Date());
       store.entries.push({
-        id: Date.now(), date: iso(new Date()), exName: btn.dataset.name,
+        id: Date.now(), date: today, exName: btn.dataset.name,
         week: curWeek, day: progKey, weight: w, note, ts: new Date().toTimeString().slice(0, 5),
       });
+      const autoDone = !!w && !dayStatus(curWeek, progKey);
+      if (autoDone) {
+        store.done[curWeek + ':' + progKey] = { status: 'done', date: today };
+        store.progress = deriveProgress();
+      }
       saveStore();
-      toast('ЗАПИСАНО ■');
+      toast(autoDone ? 'ЗАПИСАНО ■ ТРЕНИРОВКА ВЫПОЛНЕНА' : 'ЗАПИСАНО ■');
       render();
     }));
 }
