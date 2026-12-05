@@ -35,18 +35,18 @@ let store = loadStore();
 
 /* ---------- тема оформления ---------- */
 const THEMES = {
-  term:  { name: 'ТЕРМИНАЛ', sw: '#7dd87d', bg: '#000000' },
-  amber: { name: 'ЯНТАРЬ',   sw: '#ffb000', bg: '#000000' },
-  blue:  { name: 'СИНЯЯ',    sw: '#4da3ff', bg: '#000000' },
-  pink:  { name: 'РОЗОВАЯ',  sw: '#ff5cb8', bg: '#000000' },
-  light: { name: 'СВЕТЛАЯ',  sw: '#1d7a2f', bg: '#f2f2ec' },
-  lemon: { name: 'ЛИМОН',    sw: '#e8ec00', bg: '#e8ec00' },
+  night:    { name: 'НОЧЬ',    sw: '#151713', bg: '#151713' },
+  graphite: { name: 'ГРАФИТ',  sw: '#292d25', bg: '#292d25' },
+  olive:    { name: 'ОЛИВА',   sw: '#545d38', bg: '#545d38' },
+  mist:     { name: 'ДЫМКА',   sw: '#9da66c', bg: '#9da66c' },
+  lemon:    { name: 'ЛИМОН',   sw: '#e8ec00', bg: '#e8ec00' },
 };
-let curTheme = localStorage.getItem('sportlog.theme') || 'term';
+let curTheme = localStorage.getItem('sportlog.theme') || 'lemon';
 let curFont = localStorage.getItem('sportlog.font') || 'px';
 let curChar = localStorage.getItem('sportlog.char') || 'm'; // персонаж: m/f
 setGenderFn(() => curChar);
-if (!THEMES[curTheme]) curTheme = 'term';
+if (!THEMES[curTheme]) curTheme = 'lemon';
+if (!['px', 'cyber'].includes(curFont)) curFont = 'cyber';
 function applyTheme() {
   document.body.dataset.theme = curTheme;
   document.body.dataset.font = curFont;
@@ -1145,7 +1145,6 @@ function renderInfo() {
     </div>
     <div class="fontpick" style="flex-wrap:wrap">
       <button class="exbtn ${curFont === 'px' ? 'active' : ''}" data-font-pick="px">ПИКСЕЛЬ</button>
-      <button class="exbtn ${curFont === 'mono' ? 'active' : ''}" data-font-pick="mono" style="font-family:'JetBrains Mono',monospace">МОНО</button>
       <button class="exbtn ${curFont === 'cyber' ? 'active' : ''}" data-font-pick="cyber" style="font-family:'Exo 2',sans-serif">КИБЕР</button>
     </div>
   </section>

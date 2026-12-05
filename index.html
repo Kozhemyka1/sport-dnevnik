@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="СПОРТ">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=JetBrains+Mono:wght@400;700&family=Exo+2:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Exo+2:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 @font-face{
   font-family:'Pinnacle';
@@ -24,77 +24,51 @@
   font-display:swap;
 }
 :root{
-  --bg: #000000;
-  --panel: #0a0a0a;
-  --line: #2e2e2e;
-  --line-dim: #1c1c1c;
-  --text: #ababab;
-  --text-dim: #737373;
-  --text-bright: #d4d4d4;
-  --accent: #7dd87d;
-  --accent-dim: #2a4a2a;
-  --warn: #d8b87d;
-  --danger: #d87d7d;
-  --shadow: #141414;
-  --px-head: 'Press Start 2P', monospace;
-  --px-body: 'VT323', monospace;
-}
-/* темы оформления */
-body[data-theme="amber"]{
-  --panel:#0b0803; --line:#3a2a12; --line-dim:#241a0c;
-  --text:#ddb76f; --text-dim:#9c7d4a; --text-bright:#f7e6b8;
-  --accent:#ffb000; --accent-dim:#5a3f00; --warn:#ffe1a1; --danger:#e08080;
-}
-body[data-theme="blue"]{
-  --panel:#04070c; --line:#16304e; --line-dim:#0d1c2e;
-  --text:#9cbde6; --text-dim:#6485ad; --text-bright:#e0eafa;
-  --accent:#4da3ff; --accent-dim:#1a3a5c; --warn:#9fd6ff; --danger:#e08080;
-}
-body[data-theme="pink"]{
-  --panel:#0c0409; --line:#3d1a2e; --line-dim:#260f1d;
-  --text:#d98cb8; --text-dim:#8a5572; --text-bright:#f9d2e6;
-  --accent:#ff5cb8; --accent-dim:#5c1a3e; --warn:#ffc2e0; --danger:#ff7d9c;
-}
-body[data-theme="light"]{
-  --bg:#f2f2ec; --panel:#ffffff; --line:#c9c9c0; --line-dim:#e3e3da;
-  --text:#4a4a44; --text-dim:#8a8a80; --text-bright:#181814;
-  --accent:#1d7a2f; --accent-dim:#bfe3c6; --warn:#9a6b1d; --danger:#b03030; --shadow:#d5d5c9;
-}
-body[data-theme="lemon"]{
   --bg:#e8ec00; --panel:rgba(45,47,44,.62); --line:#1b1c17; --line-dim:#737765;
   --text:#ffffff; --text-dim:#f4f5ef; --text-bright:#ffffff;
   --accent:#f5f7a1; --accent-dim:#565a2e; --warn:#ffd27a; --danger:#ff9b9b; --shadow:#303128;
+  --bg-glow:rgba(255,255,220,.18); --bg-shape:rgba(255,255,255,.045);
+  --px-head:'Press Start 2P', monospace;
+  --px-body:'VT323', monospace;
 }
-body[data-theme="lemon"] h1,
-body[data-theme="lemon"] h2,
-body[data-theme="lemon"] h3{color:var(--accent)}
-body[data-theme="lemon"] .px{border-radius:12px}
-body[data-theme="lemon"] .navbtn,
-body[data-theme="lemon"] .qbtn,
-body[data-theme="lemon"] .logbtn,
-body[data-theme="lemon"] .toolbtn,
-body[data-theme="lemon"] .exbtn,
-body[data-theme="lemon"] .themesw,
-body[data-theme="lemon"] .logrow input,
-body[data-theme="lemon"] .einput{border-radius:7px}
-body[data-theme="lemon"] .logrow input,
-body[data-theme="lemon"] .einput,
-body[data-theme="lemon"] .exbtn{background:rgba(24,26,23,.82)}
-body[data-theme="lemon"] .calcell.done{color:#10110d}
-body[data-theme="lemon"] .gate{background:var(--panel);border:2px solid var(--line);border-radius:12px;box-shadow:4px 4px 0 var(--shadow)}
-/* альтернативный шрифт: моноширинный вместо пиксельного */
-body[data-font="mono"]{
-  --px-head:'JetBrains Mono', monospace;
-  --px-body:'JetBrains Mono', monospace;
+/* пять вариантов ЛИМОНА: от тёмного к классическому */
+body[data-theme="night"]{
+  --bg:#151713; --panel:rgba(40,43,37,.88); --line:#4a5041; --line-dim:#30352b;
+  --accent:#dce99a; --accent-dim:#5b6344; --shadow:#090a08;
+  --bg-glow:rgba(207,222,130,.12); --bg-shape:rgba(255,255,255,.025);
 }
-body[data-font="mono"]{font-size:16px}
-body[data-font="mono"] h1{font-size:17px;letter-spacing:0}
-body[data-font="mono"] h2{font-size:14px}
-body[data-font="mono"] h3{font-size:12px}
-body[data-font="mono"] .navbtn{font-size:10px}
-body[data-font="mono"] .navbtn small{font-size:11px}
-body[data-font="mono"] .ex-name{font-size:18px}
-body[data-font="mono"] .gate-logo{font-size:26px}
+body[data-theme="graphite"]{
+  --bg:#292d25; --panel:rgba(49,54,45,.86); --line:#171a15; --line-dim:#636b57;
+  --accent:#e1eba0; --accent-dim:#606849; --shadow:#171a15;
+  --bg-glow:rgba(220,235,140,.14); --bg-shape:rgba(255,255,255,.035);
+}
+body[data-theme="olive"]{
+  --bg:#545d38; --panel:rgba(43,48,36,.82); --line:#1b1e17; --line-dim:#7e876b;
+  --accent:#edf2a6; --accent-dim:#626a45; --shadow:#282d20;
+  --bg-glow:rgba(238,243,160,.14); --bg-shape:rgba(255,255,255,.04);
+}
+body[data-theme="mist"]{
+  --bg:#9da66c; --panel:rgba(43,47,39,.78); --line:#1b1c17; --line-dim:#737765;
+  --accent:#f5f7a1; --accent-dim:#626a45; --shadow:#3d4430;
+  --bg-glow:rgba(245,247,200,.18); --bg-shape:rgba(255,255,255,.045);
+}
+body[data-theme] h1,
+body[data-theme] h2,
+body[data-theme] h3{color:var(--accent)}
+body[data-theme] .px{border-radius:12px}
+body[data-theme] .navbtn,
+body[data-theme] .qbtn,
+body[data-theme] .logbtn,
+body[data-theme] .toolbtn,
+body[data-theme] .exbtn,
+body[data-theme] .themesw,
+body[data-theme] .logrow input,
+body[data-theme] .einput{border-radius:7px}
+body[data-theme] .logrow input,
+body[data-theme] .einput,
+body[data-theme] .exbtn{background:rgba(24,26,23,.82)}
+body[data-theme] .calcell.done{color:#10110d}
+body[data-theme] .gate{background:var(--panel);border:2px solid var(--line);border-radius:12px;box-shadow:4px 4px 0 var(--shadow)}
 /* киберпанк: PINNACLE для заголовков, Exo 2 для интерфейса */
 body[data-font="cyber"]{
   --px-head:'Pinnacle',sans-serif;
@@ -146,7 +120,13 @@ body{
   font-size:21px;
   line-height:1.45;
   color:var(--text);
-  background:var(--bg);
+  background-color:var(--bg);
+  background-image:
+    radial-gradient(ellipse at 88% 0%,var(--bg-glow) 0,transparent 52%),
+    linear-gradient(125deg,transparent 0 58%,var(--bg-shape) 58% 70%,transparent 70%),
+    linear-gradient(55deg,transparent 0 75%,var(--bg-shape) 75% 77%,transparent 77%),
+    radial-gradient(circle at 5% 95%,var(--bg-glow) 0,transparent 38%);
+  background-attachment:fixed;
   min-height:100dvh;
 }
 /* лёгкий эффект ЭЛТ-строк */
@@ -279,7 +259,7 @@ details.px li::marker{content:"■ ";color:var(--line);font-size:12px}
   display:flex;align-items:center;justify-content:center;padding:18px;
 }
 .modal{max-width:520px;width:100%;padding:18px;position:relative}
-body[data-theme="lemon"] .modal{background:#292b27}
+body[data-theme] .modal{background:#292b27}
 .modal h3{font-size:10px;margin-bottom:12px;line-height:1.9;color:var(--accent)}
 .modal p{font-size:21px;color:var(--text);line-height:1.5}
 .modal .x{
@@ -390,9 +370,8 @@ footer{margin-top:34px;text-align:center;color:var(--line);font-size:17px}
 .donebar{display:flex;gap:10px;align-items:center;padding:10px 14px;flex-wrap:wrap;margin-bottom:14px}
 .done-date{display:inline-flex;align-items:center;gap:7px;color:var(--text-dim);font-size:16px}
 .done-date input{width:142px;max-width:100%;padding:5px 7px;font-family:var(--px-body);font-size:14px;color:var(--text-bright);background:var(--bg);border:2px solid var(--line)}
-body[data-theme="lemon"] .done-date input{background:rgba(24,26,23,.82);border-radius:7px}
+body[data-theme] .done-date input{background:rgba(24,26,23,.82);border-radius:7px}
 input[type=date]{color-scheme:dark}
-body[data-theme="light"] input[type=date]{color-scheme:light}
 .donestatus{font-family:var(--px-head);font-size:9px;color:var(--text-dim)}
 .donestatus.done{color:var(--accent)}
 .donestatus.skipped{color:var(--danger)}
@@ -436,6 +415,6 @@ body[data-theme="light"] input[type=date]{color-scheme:light}
 <input type="file" id="importFile" accept="application/json" hidden>
 <input type="file" id="progFile" accept=".txt,.md,.docx" hidden>
 
-<script type="module" src="./src/main.js?v=20261205a"></script>
+<script type="module" src="./src/main.js?v=20261205b"></script>
 </body>
 </html>
