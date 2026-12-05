@@ -419,12 +419,35 @@ PREAMBLE_PROMPT = '''Ты — парсер общих блоков програ�
 Текст:
 '''
 
+def parse_model_json(content: str):
+    """JSON из ответа модели, включая случайные ```json-обёртки и пояснения вокруг."""
+    text = str(content or '').strip()
+    if not text:
+        raise ValueError('empty model response')
+    fenced = re.fullmatch(r'```(?:json)?\s*(.*?)\s*```', text, re.I | re.S)
+    if fenced:
+        text = fenced.group(1)
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        start = text.find('{')
+        if start >= 0:
+            value, _ = json.JSONDecoder().raw_decode(text[start:])
+            return value
+        raise
+
+
+def log_import_error(stage: str, exc: Exception):
+    # Текст программы и ключ не пишем; оставляем только техническую причину сбоя.
+    print(f'[import] {stage}: {type(exc).__name__}: {str(exc)[:500]}', flush=True)
+
+
 async def groq_chat(prompt: str, max_tokens: int, temperature: float = 0.1, json_mode: bool = True) -> str:
-    """Один запрос к Groq. На 429 переключается на запасную модель (у неё свой лимит),
-    если все упёрлись — пауза и второй круг."""
+    """Запрос к Groq с запасной моделью при лимите, сетевом или модельном сбое."""
     models = [GROQ_MODEL] + [m for m in GROQ_FALLBACK_MODELS if m != GROQ_MODEL]
     last_err = None
     for round_ in range(2):
+        saw_rate_limit = False
         for model in models:
             payload = {
                 'model': model,
@@ -446,12 +469,24 @@ async def groq_chat(prompt: str, max_tokens: int, temperature: float = 0.1, json
                     return r.json()['choices'][0]['message']['content']
             except httpx.HTTPStatusError as e:
                 last_err = e
-                if e.response.status_code == 429:
+                status = e.response.status_code
+                print(f'[groq] {model}: HTTP {status}: {e.response.text[:300]}', flush=True)
+                if status == 429:
+                    saw_rate_limit = True
                     continue
-                raise
-        if round_ == 0:
+                # Недоступная/несовместимая модель или временный сбой — пробуем запасную.
+                if status in (400, 404, 409, 413, 422) or status >= 500:
+                    continue
+                raise  # 401/403: ключ или доступ менять запасной моделью бессмысленно
+            except (httpx.RequestError, KeyError, ValueError) as e:
+                last_err = e
+                print(f'[groq] {model}: {type(e).__name__}: {str(e)[:300]}', flush=True)
+                continue
+        if round_ == 0 and saw_rate_limit:
             await asyncio.sleep(10)
-    raise last_err
+    if last_err:
+        raise last_err
+    raise RuntimeError('Groq: все модели недоступны')
 
 async def groq_parse_preamble(text: str) -> str:
     """Вводная часть -> JSON-строка с мобилити/разминкой/заминкой."""
@@ -499,6 +534,12 @@ def normalize_day(d, key):
 
 def normalize_program(data):
     """Приводит ответ модели к нашей схеме; возвращает None, если совсем мимо."""
+    if isinstance(data, dict) and 'weeks' not in data:
+        # Модель иногда возвращает одну неделю без внешнего ключа weeks.
+        if isinstance(data.get('week'), dict):
+            data = {'weeks': [data['week']]}
+        elif isinstance(data.get('days'), dict):
+            data = {'weeks': [data]}
     try:
         weeks = data['weeks']
         assert isinstance(weeks, list) and weeks
@@ -546,9 +587,10 @@ async def parse_week_by_days(chunk: str, day_segs):
         day = None
         for _ in range(2):
             try:
-                dd = json.loads(await groq_chat(DAY_PROMPT + seg[:9000], 3000))
+                dd = parse_model_json(await groq_chat(DAY_PROMPT + seg[:9000], 3000))
                 day = normalize_day(dd.get('day'), keys[di])
-            except Exception:
+            except Exception as e:
+                log_import_error('day', e)
                 day = None
             if day and day['blocks']:
                 break
@@ -573,7 +615,8 @@ async def import_program_ep(req: Request):
     if fname.endswith('.docx'):
         try:
             text = docx_to_text(raw)
-        except Exception:
+        except Exception as e:
+            log_import_error('docx', e)
             return JSONResponse({'error': 'bad_file'}, status_code=400)
     else:
         text = raw.decode('utf-8', errors='replace')
@@ -589,7 +632,7 @@ async def import_program_ep(req: Request):
     if len(pre.strip()) > 100:
         for _ in range(2):
             try:
-                pd = json.loads(await groq_parse_preamble(pre[:8000]))
+                pd = parse_model_json(await groq_parse_preamble(pre[:8000]))
                 mobility = [
                     {'n': str(x['n'])[:120], 's': str(x.get('s') or '')[:200], 'w': False}
                     for x in (pd.get('mobility') or [])
@@ -597,7 +640,8 @@ async def import_program_ep(req: Request):
                 ][:15]
                 warm_steps = [str(x)[:200] for x in (pd.get('warmup') or []) if str(x).strip()][:12]
                 cool_steps = [str(x)[:200] for x in (pd.get('cooldown') or []) if str(x).strip()][:12]
-            except Exception:
+            except Exception as e:
+                log_import_error('preamble', e)
                 mobility, warm_steps, cool_steps = [], [], []
             if mobility or warm_steps or cool_steps:
                 break
@@ -612,8 +656,9 @@ async def import_program_ep(req: Request):
         for _ in range(2):  # пустой/битый ответ — один повтор
             try:
                 content = await groq_parse_weeks(chunk)
-                part = normalize_program(json.loads(content))
-            except Exception:
+                part = normalize_program(parse_model_json(content))
+            except Exception as e:
+                log_import_error('week', e)
                 part = None
             if part:
                 break
@@ -624,7 +669,8 @@ async def import_program_ep(req: Request):
                 by_days = None
                 try:
                     by_days = await parse_week_by_days(chunk, day_segs)
-                except Exception:
+                except Exception as e:
+                    log_import_error('week_by_days', e)
                     by_days = None
                 if by_days and week_training_days(by_days) > got:
                     part = [by_days]

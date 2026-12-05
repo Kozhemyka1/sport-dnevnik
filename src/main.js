@@ -1403,8 +1403,8 @@ async function importProgramFile(f) {
   } catch (e) { d = { error: 'server' }; }
   if (d.error) {
     const msgs = {
-      no_groq_key: 'на сервере нет ключа Groq', bad_file: 'не смог прочитать файл',
-      empty: 'файл пустой', parse_failed: 'не удалось распознать программу — попробуй другой файл',
+      no_groq_key: 'на сервере нет ключа Groq', bad_file: 'не смог прочитать файл — проверь, что это настоящий DOCX, TXT или MD',
+      empty: 'в файле не найден текст программы', parse_failed: 'не удалось распознать структуру — повтори попытку; если ошибка останется, пришли файл на проверку',
       server: 'сервер недоступен',
     };
     const back = showProgModal(`<h3>ИМПОРТ ПРОГРАММЫ</h3><p>${msgs[d.error] || d.error}</p>
