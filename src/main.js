@@ -35,10 +35,10 @@ let store = loadStore();
 
 /* ---------- тема оформления и пользовательский фон ---------- */
 const THEMES = {
-  night:     { name: 'НОЧЬ',    sw: '#151713', bg: '#151713' },
-  graphite:  { name: 'ГРАФИТ',  sw: '#292d25', bg: '#292d25' },
-  olive:     { name: 'ОЛИВА',   sw: '#545d38', bg: '#545d38' },
-  mist:      { name: 'ДЫМКА',   sw: '#9da66c', bg: '#9da66c' },
+  night:     { name: 'РУБИН',   sw: '#9a4254', bg: '#1d1015' },
+  graphite:  { name: 'САПФИР',  sw: '#3f77a8', bg: '#101923' },
+  olive:     { name: 'ЯНТАРЬ',  sw: '#a56332', bg: '#26170e' },
+  mist:      { name: 'АМЕТИСТ', sw: '#8463a3', bg: '#251b30' },
   lemon:     { name: 'ЛИМОН',   sw: '#e8ec00', bg: '#e8ec00' },
   roseDark:  { name: 'РОЗА',    sw: '#2b2229', bg: '#2b2229' },
   roseLight: { name: 'ПУДРА',   sw: '#f2e6ec', bg: '#f2e6ec' },

@@ -32,26 +32,30 @@
   --px-head:'Press Start 2P', monospace;
   --px-body:'VT323', monospace;
 }
-/* пять вариантов ЛИМОНА: от тёмного к классическому */
+/* четыре контрастные темы + классический ЛИМОН */
 body[data-theme="night"]{
-  --bg:#151713; --panel:rgba(40,43,37,.88); --line:#4a5041; --line-dim:#30352b;
-  --accent:#dce99a; --accent-dim:#5b6344; --shadow:#090a08;
-  --bg-glow:rgba(207,222,130,.12); --bg-shape:rgba(255,255,255,.025);
+  --bg:#1d1015; --panel:rgba(58,25,35,.88); --line:#9a4254; --line-dim:#56303a;
+  --accent:#ff8795; --accent-dim:#743342; --shadow:#0c0709;
+  --bg-glow:rgba(255,92,117,.14); --bg-shape:rgba(255,255,255,.03);
+  --field-bg:rgba(28,14,19,.88); --modal-bg:#2c181f;
 }
 body[data-theme="graphite"]{
-  --bg:#292d25; --panel:rgba(49,54,45,.86); --line:#171a15; --line-dim:#636b57;
-  --accent:#e1eba0; --accent-dim:#606849; --shadow:#171a15;
-  --bg-glow:rgba(220,235,140,.14); --bg-shape:rgba(255,255,255,.035);
+  --bg:#101923; --panel:rgba(24,45,68,.86); --line:#3f77a8; --line-dim:#2c4964;
+  --accent:#78bdff; --accent-dim:#345f87; --shadow:#070d14;
+  --bg-glow:rgba(86,165,255,.14); --bg-shape:rgba(255,255,255,.035);
+  --field-bg:rgba(13,24,38,.88); --modal-bg:#182b42;
 }
 body[data-theme="olive"]{
-  --bg:#545d38; --panel:rgba(43,48,36,.82); --line:#1b1e17; --line-dim:#7e876b;
-  --accent:#edf2a6; --accent-dim:#626a45; --shadow:#282d20;
-  --bg-glow:rgba(238,243,160,.14); --bg-shape:rgba(255,255,255,.04);
+  --bg:#26170e; --panel:rgba(66,38,21,.82); --line:#a56332; --line-dim:#634127;
+  --accent:#ffb36b; --accent-dim:#80502c; --shadow:#120a05;
+  --bg-glow:rgba(255,157,74,.14); --bg-shape:rgba(255,255,255,.04);
+  --field-bg:rgba(34,21,13,.88); --modal-bg:#382316;
 }
 body[data-theme="mist"]{
-  --bg:#9da66c; --panel:rgba(43,47,39,.78); --line:#1b1c17; --line-dim:#737765;
-  --accent:#f5f7a1; --accent-dim:#626a45; --shadow:#3d4430;
-  --bg-glow:rgba(245,247,200,.18); --bg-shape:rgba(255,255,255,.045);
+  --bg:#251b30; --panel:rgba(56,40,72,.78); --line:#8463a3; --line-dim:#554468;
+  --accent:#d7afff; --accent-dim:#654b7d; --shadow:#140e1b;
+  --bg-glow:rgba(195,135,255,.16); --bg-shape:rgba(255,255,255,.045);
+  --field-bg:rgba(28,20,36,.88); --modal-bg:#30233d;
 }
 /* спокойные розово-пастельные темы */
 body[data-theme="roseDark"]{
@@ -468,6 +472,6 @@ input[type=date]{color-scheme:var(--color-scheme)}
 <input type="file" id="progFile" accept=".txt,.md,.docx" hidden>
 <input type="file" id="bgFile" accept="image/jpeg,image/png,image/webp" hidden>
 
-<script type="module" src="./src/main.js?v=20261205d"></script>
+<script type="module" src="./src/main.js?v=20261205e"></script>
 </body>
 </html>
