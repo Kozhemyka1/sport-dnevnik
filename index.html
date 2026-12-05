@@ -146,6 +146,14 @@ body{
   min-height:100dvh;
 }
 body.has-custom-bg{
+  background-image:none;
+}
+body.has-custom-bg::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
   background-image:
     linear-gradient(rgba(20,12,18,var(--bg-dim)),rgba(20,12,18,var(--bg-dim))),
     var(--custom-bg);
@@ -163,7 +171,7 @@ body::after{
 button{cursor:pointer;font-family:inherit}
 
 .px{border:2px solid var(--line);background:var(--panel);box-shadow:4px 4px 0 var(--shadow)}
-.wrap{max-width:860px;margin:0 auto;padding:16px 14px 80px}
+.wrap{position:relative;z-index:1;max-width:860px;margin:0 auto;padding:16px 14px 80px}
 
 h1,h2,h3{font-family:var(--px-head);color:var(--text-bright);font-weight:400}
 h1{font-size:15px;letter-spacing:1px}
