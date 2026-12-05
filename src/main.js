@@ -58,17 +58,20 @@ function normalizeAppearance(value) {
     ? value.background : null;
   const rawDim = value && Number(value.dim);
   const dim = Number.isFinite(rawDim) ? Math.max(0, Math.min(80, Math.round(rawDim))) : 45;
-  return { background: bg, dim };
+  const rawPanel = value && Number(value.panelTransparency);
+  const panelTransparency = Number.isFinite(rawPanel) ? Math.max(0, Math.min(80, Math.round(rawPanel))) : 0;
+  return { background: bg, dim, panelTransparency };
 }
 function loadAppearance() {
   try { return normalizeAppearance(JSON.parse(localStorage.getItem(APPEARANCE_KEY) || 'null')); }
-  catch (e) { return { background: null, dim: 45 }; }
+  catch (e) { return { background: null, dim: 45, panelTransparency: 0 }; }
 }
 let appearance = loadAppearance();
 function saveAppearanceLocal() { localStorage.setItem(APPEARANCE_KEY, JSON.stringify(appearance)); }
 function applyAppearance() {
   const hasBg = !!appearance.background;
   document.body.classList.toggle('has-custom-bg', hasBg);
+  document.body.style.setProperty('--panel-opacity', String(1 - appearance.panelTransparency / 100));
   if (hasBg) {
     document.body.style.setProperty('--custom-bg', `url("${appearance.background}")`);
     document.body.style.setProperty('--bg-dim', String(appearance.dim / 100));
@@ -230,8 +233,8 @@ async function syncInit() {
       appearance = normalizeAppearance(state.appearance);
       saveAppearanceLocal();
       applyAppearance();
-    } else if (appearance.background || appearance.dim !== 45) {
-      await pushState({ appearance }); // переносим локальный фон в аккаунт
+    } else if (appearance.background || appearance.dim !== 45 || appearance.panelTransparency !== 0) {
+      await pushState({ appearance }); // переносим локальное оформление в аккаунт
     }
     try {
       const me = await api('/api/me');
@@ -1255,6 +1258,10 @@ function renderInfo() {
         <input id="bgDim" type="range" min="0" max="80" step="5" value="${appearance.dim}" ${appearance.background ? '' : 'disabled'}>
         <output id="bgDimValue" for="bgDim">${appearance.dim}%</output>
       </label>
+      <label class="bg-dim" for="panelTransparency">прозрачность окон
+        <input id="panelTransparency" type="range" min="0" max="80" step="5" value="${appearance.panelTransparency}">
+        <output id="panelTransparencyValue" for="panelTransparency">${appearance.panelTransparency}%</output>
+      </label>
       <div class="bg-status" id="bgStatus">${appearance.background
         ? (remote.token ? 'изображение сохранено в аккаунте' : 'изображение сохранено на этом устройстве')
         : 'JPG, PNG или WebP · до 15 МБ · изображение будет автоматически сжато'}</div>
@@ -1353,13 +1360,18 @@ function renderInfo() {
   document.getElementById('btnBgUpload').addEventListener('click', () =>
     document.getElementById('bgFile').click());
   document.getElementById('btnBgReset').addEventListener('click', () => {
-    appearance = { background: null, dim: 45 };
+    appearance = { ...appearance, background: null, dim: 45 };
     applyAppearance(); saveAppearance(); render();
     toast('СТАНДАРТНЫЙ ФОН ВОССТАНОВЛЕН');
   });
   document.getElementById('bgDim').addEventListener('input', e => {
     appearance = { ...appearance, dim: +e.target.value };
     document.getElementById('bgDimValue').value = `${appearance.dim}%`;
+    applyAppearance(); saveAppearance();
+  });
+  document.getElementById('panelTransparency').addEventListener('input', e => {
+    appearance = { ...appearance, panelTransparency: +e.target.value };
+    document.getElementById('panelTransparencyValue').value = `${appearance.panelTransparency}%`;
     applyAppearance(); saveAppearance();
   });
 

@@ -172,7 +172,7 @@ body::after{
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button{cursor:pointer;font-family:inherit}
 
-.px{border:2px solid var(--line);background:var(--panel);box-shadow:4px 4px 0 var(--shadow)}
+.px{border:2px solid var(--line);background:var(--panel);background:color-mix(in srgb,var(--panel) calc(var(--panel-opacity,1) * 100%),transparent);box-shadow:4px 4px 0 var(--shadow)}
 .wrap{
   position:relative;
   z-index:1;
@@ -468,6 +468,6 @@ input[type=date]{color-scheme:var(--color-scheme)}
 <input type="file" id="progFile" accept=".txt,.md,.docx" hidden>
 <input type="file" id="bgFile" accept="image/jpeg,image/png,image/webp" hidden>
 
-<script type="module" src="./src/main.js?v=20261205c"></script>
+<script type="module" src="./src/main.js?v=20261205d"></script>
 </body>
 </html>
