@@ -482,6 +482,8 @@ function recordExercise({ week, progKey, name, weight = '', note = '', entryId =
 }
 
 // Сессия живёт в памяти вкладки: после закрытия можно продолжить с того же места.
+// Режим временно скрыт из интерфейса; для возврата достаточно включить флаг.
+const SHOW_ACTIVE_WORKOUT = false;
 let activeSession = null;
 
 /* ---------- курсор выполнения ---------- */
@@ -595,7 +597,7 @@ function renderDay() {
         <button class="toolbtn" data-done="">ОТМЕНИТЬ</button></div>`;
     }
   }
-  if (!d.rest && progKey !== 'rest' && (d.blocks || []).some(b => (b.items || []).length)) {
+  if (SHOW_ACTIVE_WORKOUT && !d.rest && progKey !== 'rest' && (d.blocks || []).some(b => (b.items || []).length)) {
     const resume = activeSession && activeSession.week === curWeek && activeSession.progKey === progKey;
     html += `<div class="donebar px">
       <button class="toolbtn" id="btnActiveStart">▶ ${resume ? 'ПРОДОЛЖИТЬ' : 'РЕЖИМ ТРЕНИРОВКИ'}</button>
