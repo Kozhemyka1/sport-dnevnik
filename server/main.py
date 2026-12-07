@@ -338,6 +338,7 @@ IMPORT_PROMPT = '''Ты — парсер программ тренировок. 
 - разминку дня клади в "warm" списком шагов, заминку — в "cool". Если в тексте не описаны — не добавляй эти поля вообще.
 - "w": true, если упражнение с весом (гири, гантели, штанга, медбол); иначе false.
 - "s" собирай из текста максимально коротко: "3×10 · 16 кг · отдых 60 с". Для EMOM пиши как в тексте: "минута 1: аэробайк 8 кал".
+- AMRAP: название формата оставь в названии блока, а КАЖДОЕ движение круга сделай отдельным упражнением. Например, «AMRAP 8 мин: 10 KB swing, 8 step-up, 6 burpee» — это блок «AMRAP 8 мин» с тремя упражнениями «KB swing» (10 повторов за круг), «step-up» (8 повторов за круг), «burpee» (6 повторов за круг). Не создавай одно упражнение со всем списком.
 - если недель в тексте несколько — верни ВСЕ по порядку, нумерация n с 1, не пропускай ни одной.
 - верни ВСЕ упражнения каждого дня, не сокращай.
 - ничего не выдумывай: чего нет в тексте — оставляй пустым.
@@ -355,6 +356,7 @@ DAY_PROMPT = '''Ты — парсер программ тренировок. Т�
 - разминку дня клади в "warm" списком шагов, заминку — в "cool". Если в тексте не описаны — не добавляй эти поля вообще.
 - "w": true, если упражнение с весом (гири, гантели, штанга, медбол); иначе false.
 - "s" собирай из текста максимально коротко: "3×10 · 16 кг · отдых 60 с". Для EMOM пиши как в тексте: "минута 1: аэробайк 8 кал".
+- AMRAP: название формата оставь в названии блока, а КАЖДОЕ движение круга сделай отдельным упражнением. Например, «AMRAP 8 мин: 10 KB swing, 8 step-up, 6 burpee» — это блок «AMRAP 8 мин» с тремя упражнениями «KB swing» (10 повторов за круг), «step-up» (8 повторов за круг), «burpee» (6 повторов за круг). Не создавай одно упражнение со всем списком.
 - верни ВСЕ упражнения дня, не сокращай. Ничего не выдумывай.
 Текст дня:
 '''
@@ -376,6 +378,107 @@ def docx_to_text(raw: bytes) -> str:
                 cells = [c.text.strip().replace('\n', ' ') for c in row_.cells]
                 lines.append(' | '.join(cells))
     return '\n'.join(lines)
+
+
+def split_complex_parts(text: str):
+    """Делит движения комплекса по запятым/плюсам, не трогая скобки с весом."""
+    parts, buf, depth = [], [], 0
+    for char in text:
+        if char == '(':
+            depth += 1
+        elif char == ')':
+            depth = max(0, depth - 1)
+        if depth == 0 and (char == ',' or (char == '+' and buf)):
+            part = ''.join(buf).strip(' ;')
+            if part:
+                parts.append(part)
+            buf = []
+        else:
+            buf.append(char)
+    part = ''.join(buf).strip(' ;')
+    if part:
+        parts.append(part)
+    return parts
+
+
+def parse_amrap(text: str):
+    """AMRAP-строка -> (длительность, отдельные движения с дозировками)."""
+    match = re.search(r'(?i)\bAMRAP\s*(\d{1,3})\s*(?:мин(?:ут[а-я]*)?|′)?\s*:\s*(.+)', text)
+    if not match:
+        return None
+    minutes = int(match.group(1))
+    raw_parts = split_complex_parts(match.group(2))
+    if len(raw_parts) < 2:
+        return None
+    items = []
+    for part in raw_parts:
+        amount = re.match(r'^(\d+(?:[–—-]\d+)?)\s+(.+)$', part)
+        reps, name = (amount.group(1), amount.group(2).strip()) if amount else ('', part.strip())
+        weight = re.search(r'\(([^()]*(?:кг|kg)[^()]*)\)', name, re.I)
+        weight_text = weight.group(1).strip() if weight else ''
+        if weight:
+            name = clean_space(name[:weight.start()] + ' ' + name[weight.end():])
+        dose = f'{reps} повторов за круг' if reps else f'AMRAP {minutes} мин'
+        if weight_text:
+            dose += f' · {weight_text}'
+        items.append({
+            'n': name[:120],
+            's': dose[:200],
+            'w': bool(weight_text or re.search(r'(?i)\b(?:KB|DB|гантел|гир[яию]|штанг|медбол)', name)),
+        })
+    return minutes, items
+
+
+def clean_space(text: str) -> str:
+    return re.sub(r'\s+', ' ', text).strip(' ,;' )
+
+
+def normalize_source_text(text: str) -> str:
+    """Предобработка любого файла до Groq: единые заголовки и отдельные движения AMRAP."""
+    normalized = []
+    for raw_line in text.replace('\r', '').split('\n'):
+        line = raw_line.strip()
+        week = re.match(r'(?i)^(?:\d+\s*[.)]\s*)?неделя\s*(\d+)\s*(?:[.—–·:\-]|\s)?\s*([^\n|]{0,70})$', line)
+        if week:
+            title = week.group(2).strip()
+            line = f'Неделя {int(week.group(1))}' + (f' — {title}' if title else '')
+            normalized.append(line)
+            continue
+        day = re.match(r'(?i)^(?:день\s*|д)([1-4])\s*(?:[.—–·:\-]|\s)\s*([^\n|]{0,80})$', line)
+        if not day:
+            day = re.match(r'(?i)^тренировка\s*([1-4])\s*(?:[.—–·:\-]|\s)\s*([^\n|]{0,80})$', line)
+        if day:
+            title = day.group(2).strip()
+            line = f'День {int(day.group(1))}' + (f' — {title}' if title else '')
+            normalized.append(line)
+            continue
+
+        cells = [clean_space(c) for c in line.split('|')]
+        expanded = None
+        for index, cell in enumerate(cells):
+            parsed = parse_amrap(cell)
+            if not parsed:
+                continue
+            minutes, items = parsed
+            base_stage = cells[0] if index > 0 else cell[:cell.lower().find('amrap')].strip(' :')
+            stage = base_stage or f'AMRAP {minutes} мин'
+            if 'amrap' not in stage.lower():
+                stage += f' — AMRAP {minutes} мин'
+            rest = ''
+            if len(cells) >= 4:
+                rest = cells[3]
+            elif len(cells) > index + 1 and 'отдых' in cells[-1].lower():
+                rest = cells[-1]
+            expanded = []
+            for item in items:
+                out = [stage, item['n'], item['s']]
+                if rest and rest != '—':
+                    out.append(rest if 'отдых' in rest.lower() else 'отдых: ' + rest)
+                expanded.append(' | '.join(out))
+            break
+        normalized.extend(expanded if expanded else [raw_line])
+    return '\n'.join(normalized)
+
 
 def split_weeks(text: str):
     """Режет текст на куски по заголовкам 'Неделя N'. Возвращает (куски, преамбула)."""
@@ -496,6 +599,21 @@ async def groq_parse_weeks(text: str) -> str:
     """Текст недели -> JSON-строка с программой."""
     return await groq_chat(IMPORT_PROMPT + text, 8000)
 
+def expand_model_amrap(ex, block_title: str):
+    """Страховка после Groq: даже склеенный ответ превращаем в отдельные движения."""
+    parsed = parse_amrap(ex['n'])
+    if not parsed:
+        return [ex]
+    minutes, items = parsed
+    rest = next((part.strip() for part in ex['s'].split('·') if 'отдых' in part.lower()), '')
+    for item in items:
+        # Вес определяем для каждого движения отдельно: у комплекса он может быть только у одного.
+        item['w'] = bool(item['w'])
+        if rest:
+            item['s'] = (item['s'] + ' · ' + rest)[:200]
+    return items
+
+
 def normalize_day(d, key):
     """Один день из ответа модели -> наша схема."""
     if not isinstance(d, dict):
@@ -521,11 +639,17 @@ def normalize_day(d, key):
         for ex in (b.get('items') if isinstance(b.get('items'), list) else []):
             if not isinstance(ex, dict) or not ex.get('n'):
                 continue
-            block['items'].append({
+            item = {
                 'n': str(ex['n'])[:120],
                 's': str(ex.get('s') or '')[:200],
                 'w': bool(ex.get('w')),
-            })
+            }
+            expanded = expand_model_amrap(item, block['t'])
+            if len(expanded) > 1 and 'amrap' not in block['t'].lower():
+                duration = re.search(r'(?i)AMRAP\s*\d{1,3}\s*(?:мин(?:ут[а-я]*)?|′)?', item['n'])
+                if duration:
+                    block['t'] = (block['t'] + ' — ' + duration.group(0))[:60]
+            block['items'].extend(expanded)
         if block['items']:
             day['blocks'].append(block)
     if key != 'rest' and not day['blocks']:
@@ -620,7 +744,8 @@ async def import_program_ep(req: Request):
             return JSONResponse({'error': 'bad_file'}, status_code=400)
     else:
         text = raw.decode('utf-8', errors='replace')
-    text = text[:60000]  # недели парсятся кусками, полный текст не страшен
+    # Сначала приводим любой источник к единому виду, затем отправляем в модель.
+    text = normalize_source_text(text)[:60000]  # недели парсятся кусками, полный текст не страшен
     if len(text.strip()) < 30:
         return JSONResponse({'error': 'empty'}, status_code=400)
     # длинный файл парсим по неделям: так модель ничего не теряет

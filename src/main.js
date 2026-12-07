@@ -864,8 +864,8 @@ function renderActiveWorkout() {
           </label>
           <button class="active-primary" id="activeSave">${index === items.length - 1 ? 'СОХРАНИТЬ И ПОКАЗАТЬ ИТОГ' : 'СОХРАНИТЬ И ДАЛЬШЕ'}</button>
           <div class="active-nav">
-            <button class="toolbtn" id="activeBack" ${index === 0 ? 'disabled' : ''}>← НАЗАД</button>
-            <button class="toolbtn" id="activeNext">${index === items.length - 1 ? 'К ИТОГУ →' : 'ДАЛЬШЕ / ПРОПУСК →'}</button>
+            <button class="toolbtn" id="activeBack" ${index === 0 ? 'disabled' : ''}><svg class="active-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true" focusable="false"><path d="M20 12H4M10 6l-6 6 6 6"/></svg> НАЗАД</button>
+            <button class="toolbtn" id="activeNext">${index === items.length - 1 ? 'К ИТОГУ' : 'ДАЛЬШЕ / ПРОПУСК'} <svg class="active-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true" focusable="false"><path d="M4 12h16M14 6l6 6-6 6"/></svg></button>
           </div>
         </section>
       </div>
@@ -1422,11 +1422,21 @@ async function importProgramFile(f) {
     <p style="color:var(--warn);font-size:18px">заменит текущую программу · отметки выполнения сбросятся, очередь начнётся с дня 1</p>
     <div class="toolbar"><button class="toolbtn" data-ok>ПРИМЕНИТЬ</button><button class="toolbtn" data-x>ОТМЕНА</button></div>`);
   back.querySelector('[data-x]').addEventListener('click', closeModal);
-  back.querySelector('[data-ok]').addEventListener('click', () => {
+  back.querySelector('[data-ok]').addEventListener('click', async e => {
+    const applyButton = e.currentTarget;
+    applyButton.disabled = true;
+    back.querySelector('[data-x]').disabled = true;
     programOverride = weeks;
-    store.done = {}; store.progress = null; saveStore();
-    curWeek = 1; curQ = 0; curView = 'day'; saveProgram(); closeModal(); render();
-    toast('ПРОГРАММА ИМПОРТИРОВАНА ▲');
+    store.done = {}; store.progress = null;
+    curWeek = 1; curQ = 0; curView = 'day';
+    saveProgLocal(); saveLocal();
+    // Одна запись на сервер: новая программа и сброшенная очередь не расходятся даже после перезагрузки.
+    if (remote.token) {
+      try { await pushState({ program: programOverride, diary: store }); }
+      catch (err) { remote.online = false; queuePush(); queueProgPush(); }
+    }
+    closeModal(); render();
+    toast('ПРОГРАММА ИМПОРТИРОВАНА · НЕДЕЛЯ 1 · ДЕНЬ 1');
   });
 }
 
